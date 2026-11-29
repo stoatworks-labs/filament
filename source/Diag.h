@@ -25,12 +25,13 @@
     and version strings go in next to it, because a shader that compiles on one
     machine and not on another is a driver answer, not a source answer.
 
-    **A pass buffer that could not be allocated.** This plugin holds
-    Buckets + 2 picture-sized R32F buffers (the ring, the exposure sum and
-    the coating), and the failure mode when the driver says no is a black
-    frame with nothing to explain it. What goes in the log is the size asked
-    for, because at 4K with sixteen buckets that is about 570 MB of float
-    texture, and the size the plugin settled on after every resize.
+    **A pass buffer that could not be allocated.** This plugin holds its
+    filament temperatures (ping-ponged), the drive, the shutter-averaged light,
+    two bloom passes and, with the organ on, each channel's ramps (ping-ponged),
+    all one texel per bulb (RGBA32F, the bloom passes RGBA16F), and the
+    failure mode when the driver says no is a black frame with nothing
+    to explain it. What goes in the log is the size asked for and which buffer
+    it was.
 */
 namespace filament::diag
 {

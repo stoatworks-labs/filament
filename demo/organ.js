@@ -3639,7 +3639,8 @@ class OrganGL {
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(Math.trunc(cx) - reach, Math.trunc(cy) - reach, 2 * reach, 2 * reach);
     gl.enable(gl.BLEND);
-    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+    // Premultiplied "over", alpha included, as the plugin does from v0.2.1.
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const s = this.lampShader.use();
     s.set('LampColour', colour[0], colour[1], colour[2]);
     s.set('LampCentre', cx, cy);
