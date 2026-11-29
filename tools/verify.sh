@@ -59,16 +59,33 @@
 #                   --organcolour each filament's light is its own gel's
 #                   --organdevices the device menu, states and lamp, on a
 #                                 scripted backend
-#                   --negative  every one of those FAILS on a perturbed model
+#                 and what a host does that a synthetic clock does not:
+#                   --handover  the host's clock undeclared, in Resolume's
+#                               milliseconds, paced at real time: the unit
+#                               voted, and the frame the plugin hands over
+#                               from its steady clock steps by the host's step
+#                   --glstate   a dirtied host GL state is as it was after
+#                               every draw, and draws the default's picture
+#                   --alpha     premultiplied in and out, the organ's status
+#                               lamp over a keyed clip included
+#                   --negative  every lamp and organ check FAILS on a perturbed
+#                               model (the three host checks are proven
+#                               against the code before them instead)
 #                 and again on Apple's SOFTWARE renderer (CI's), which is not
 #                 bit-repeatable.
 #   organ (no GL) --crossover (each band's -6.02 dB point at its corner) and
 #                 --detector (ETI 428's release, the gains in dB of voltage).
 #   coreaudio     with the organ off, nothing reaches earshot or CoreAudio:
 #                 the REAL backend, in a process of its own.
+#   construct     the first constructor in a process takes microseconds and
+#                 touches no disk; the log's folder is made on its first line,
+#                 a quote in its name and all. Its own process.
 #   organ off     with the organ off the plugin is the one before it: this
 #                 build against a build of $ORGAN_OFF_REF, the same frames,
 #                 the same pipe bytes, the same first 19 parameters.
+#   repeats       each instant drawn three times, as Resolume draws the
+#                 preview, the output and a thumbnail, is one draw's picture
+#                 byte for byte: --out and --pipe, organ off and on.
 #   pipe          the fleet's frame contract, plus what a closed stdout (exit
 #                 1, not SIGPIPE's 141), an unknown cue, a stepped option, a
 #                 stepped boolean and a ramped slider do; the first and the
@@ -229,7 +246,7 @@ else
 	printf '   skipped: no demo/\n'
 fi
 
-PHYSICS="steady colour rise fall ripple resize firing organstep organframes organclock organresize organcolour organdevices negative"
+PHYSICS="steady colour rise fall ripple resize firing organstep organframes organclock organresize organcolour organdevices handover glstate alpha negative"
 for size in 320x180 1280x720; do
 	step "physics at $size"
 	for check in $PHYSICS; do
@@ -282,6 +299,16 @@ if out=$("$FITEST" --coreaudio --size 320x180 2>&1); then
 	pass "fitest --coreaudio: $( printf '%s\n' "$out" | grep -v '^$' | tail -1 )"
 else
 	fail "fitest --coreaudio"
+	printf '%s\n' "$out" | sed 's/^/      /'
+fi
+
+# Alone in its process too: it times the FIRST constructor in the process.
+step "construct (its own process)"
+if out=$("$FITEST" --construct 2>&1); then
+	printf '%s\n' "$out" | grep -E '^   ok' | sed 's/^   ok   /   ok   /'
+	pass "fitest --construct: $( printf '%s\n' "$out" | grep -v '^$' | tail -1 )"
+else
+	fail "fitest --construct"
 	printf '%s\n' "$out" | sed 's/^/      /'
 fi
 
@@ -490,6 +517,64 @@ fi
 rm -f "$out.a" "$out.b"
 rm -f "$raw" "$cues" "$out"
 
+#---------------------------------------------------------------------------
+# Repeats. Resolume draws each instant two or three times -- the preview, the
+# output, a thumbnail -- with SetTime handing over the same time. A repeat
+# must draw what the instant's first draw drew and advance nothing, so three
+# draws an instant are one draw's picture, byte for byte. A frame of no length
+# used to write the filaments' INSTANT light over the shutter's average: the
+# phase-cut 10 W wall (the biggest ripple) and the organ show it most.
+#---------------------------------------------------------------------------
+step "repeats (each instant drawn three times, as Resolume does)"
+rep=$( mktemp -d )
+same_pixels() {  # same_pixels A.png B.png: identical RGBA
+	python3 - "$1" "$2" <<'PY'
+import sys
+sys.path.insert(0, "tools")
+import sweep
+a, b = (open(p, "rb").read() for p in sys.argv[1:3])
+sys.exit(0 if sweep.pixels(a) == sweep.pixels(b) else 1)
+PY
+}
+n=0; bad=0
+for sets in "" "Dimmer=2,Wattage=0" "Gels=1,Glow=1,Bloom=1,Pixel Mode=1" "Organ=1" "Organ=1,Mix=0.5,Columns=160,Rows=90"; do
+	args=()
+	IFS=',' read -r -a pairs <<<"$sets"
+	for pair in "${pairs[@]}"; do [ -n "$pair" ] && args+=( --set "$pair" ); done
+	FILAMENT_NO_DEVICES=1 "$FITEST" --out "$rep/once.png" --size 320x180 --frames 40 "${args[@]}" >/dev/null 2>&1
+	FILAMENT_NO_DEVICES=1 "$FITEST" --out "$rep/thrice.png" --size 320x180 --frames 40 --repeat 3 "${args[@]}" >/dev/null 2>&1
+	n=$(( n + 1 ))
+	if [ ! -s "$rep/once.png" ] || ! same_pixels "$rep/once.png" "$rep/thrice.png"; then
+		bad=$(( bad + 1 ))
+		printf '      differs: %s\n' "${sets:-defaults}"
+	fi
+	rm -f "$rep/once.png" "$rep/thrice.png"
+done
+if [ "$bad" -eq 0 ]; then
+	pass "--out, $n settings (organ off and on, triac, gels, pixels, the largest grid): three draws an instant render one draw's picture"
+else
+	fail "$bad of $n renders differ drawn three times an instant -- run: $FITEST --out /tmp/a.png --repeat 3"
+fi
+python3 -c "
+import sys
+W, H = 64, 36
+out = bytearray()
+for f in range(30):
+    for y in range(H):
+        for x in range(W):
+            out += bytes(((x * 4 + f * 7) % 256, (y * 7 + f * 3) % 256, ((x + y) * 3 + f * 11) % 256, 255))
+sys.stdout.buffer.write(out)" > "$rep/in.raw"
+for organ in 0 1; do
+	FILAMENT_NO_DEVICES=1 "$FITEST" --pipe --size 64x36 --set Organ=$organ < "$rep/in.raw" > "$rep/once.raw" 2>/dev/null
+	FILAMENT_NO_DEVICES=1 "$FITEST" --pipe --size 64x36 --set Organ=$organ --repeat 3 < "$rep/in.raw" > "$rep/thrice.raw" 2>/dev/null
+	if [ -s "$rep/once.raw" ] && cmp -s "$rep/once.raw" "$rep/thrice.raw"; then
+		pass "--pipe, 30 moving frames, organ $( [ $organ = 1 ] && echo on || echo off ): drawn three times an instant, the same $( wc -c < "$rep/once.raw" | tr -d ' ' ) bytes"
+	else
+		fail "--pipe, organ $( [ $organ = 1 ] && echo on || echo off ): three draws an instant differ from one"
+	fi
+done
+rm -rf "$rep"
+
 step "sweep"
 if out=$(python3 tools/sweep.py --binary "$FITEST" 2>/dev/null); then
 	pass "$( printf '%s\n' "$out" | tail -1 )"
@@ -568,6 +653,22 @@ if [ "$(uname)" = "Darwin" ] && [ -d "$BUNDLE" ]; then
 	else
 		printf '   skipped: oxbow not built at %s\n' "$OXBOW"
 	fi
+fi
+
+# ---------------------------------------------------------------------------
+# Arena presets: the XML compiled into the plugin (presets/arena/**.xml) must be
+# what presets/arena.json says, built by the fleet kit in
+# stoatworks-backend/resolume-presets. The kit lives outside this repo, so a
+# machine without the backend checkout skips the check.
+# ---------------------------------------------------------------------------
+step "Arena presets"
+KIT="${ARENA_PRESETS_KIT:-$HOME/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py}"
+if [[ ! -f "$KIT" ]]; then
+	printf '   skipped: no kit at %s -- presets/arena/**.xml is UNCHECKED\n' "$KIT"
+elif python3 "$KIT" build . --check >/dev/null 2>&1; then
+	pass "presets/arena/**.xml agrees with presets/arena.json"
+else
+	fail "presets/arena/**.xml is stale: run $KIT build ."
 fi
 
 printf '\n'

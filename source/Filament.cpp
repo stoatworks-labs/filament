@@ -1,7 +1,10 @@
 #include "Filament.h"
 
+#include "ArenaPresets.h"
+
 #include "Controls.h"
 #include "Diag.h"
+#include "GLState.h"
 #include "GelTable.h"
 #include "Lamp.h"
 #include "Model.h"
@@ -62,6 +65,18 @@ std::string glStringOrUnknown( GLenum name )
 } // namespace
 
 //---------------------------------------------------------------------------
+namespace
+{
+// The preset installer logs once, from the first constructor in Resolume, which
+// can come before InitGL has opened the log: open it here (idempotent, and
+// mkdir(2) rather than a shell) rather than lose the line.
+void presetLog( const std::string& message )
+{
+	filament::diag::init();
+	filament::diag::info( message );
+}
+} // namespace
+
 Filament::Filament() :
 	organ( std::make_unique< organ::Organ >() )
 {
@@ -185,11 +200,16 @@ Filament::Filament() :
 	FFGLLog::LogToHost( "Created Filament effect" );
 
 	diag::init();
+
+	// Resolume's own preset menu: write the bundled presets into its preset
+	// folder before Arena reads it. Once per process; nothing outside Resolume.
+	stoatworks::arena_presets::installBundled( &presetLog );
 }
 
 //---------------------------------------------------------------------------
 FFResult Filament::InitGL( const FFGLViewportStruct* vp )
 {
+	const HostGLState host;
 	diag::info( std::string( "GL vendor=" ) + glStringOrUnknown( GL_VENDOR )
 	            + " renderer=" + glStringOrUnknown( GL_RENDERER )
 	            + " version=" + glStringOrUnknown( GL_VERSION ) );
@@ -267,36 +287,55 @@ double Filament::nowSeconds()
 	if( wallStart < 0.0 )
 		wallStart = wallNow;
 
-	if( !hostTimeSeen || hostTime < 0.0 )
-		return wallNow - wallStart;
-
-	const double raw = hostTime;
-
-	if( clockScale == 0.0 && lastRawTime >= 0.0 && lastWallTime >= 0.0 )
-	{
-		const double hostDelta = raw - lastRawTime;
-		const double wallDelta = wallNow - lastWallTime;
-
-		//A paused host, a looping clip or a stalled frame tells us nothing.
-		if( hostDelta > 0.0 && wallDelta >= 0.0005 )
-		{
-			const double ratio = hostDelta / wallDelta;
-			if( ratio > 0.1 && ratio < 10.0 )
-				++secondsVotes;
-			else if( ratio > 100.0 && ratio < 10000.0 )
-				++millisVotes;
-
-			if( secondsVotes >= kClockVotes || millisVotes >= kClockVotes )
-				clockScale = millisVotes > secondsVotes ? 0.001 : 1.0;
-		}
-	}
-	lastRawTime  = raw;
-	lastWallTime = wallNow;
-
 	//Until the unit is settled, run on the real clock rather than assume one:
 	//wrong in origin but right in rate, where assuming seconds would be a
 	//thousand times fast on Resolume.
-	return clockScale != 0.0 ? raw * clockScale : wallNow - wallStart;
+	double clock = wallNow - wallStart;
+	if( hostTimeSeen && hostTime >= 0.0 )
+	{
+		const double raw       = hostTime;
+		const double rawBefore = lastRawTime;
+		const bool voting      = clockScale == 0.0;
+
+		if( voting && lastRawTime >= 0.0 && lastWallTime >= 0.0 )
+		{
+			const double hostDelta = raw - lastRawTime;
+			const double wallDelta = wallNow - lastWallTime;
+
+			//A paused host, a looping clip or a stalled frame tells us nothing.
+			if( hostDelta > 0.0 && wallDelta >= 0.0005 )
+			{
+				const double ratio = hostDelta / wallDelta;
+				if( ratio > 0.1 && ratio < 10.0 )
+					++secondsVotes;
+				else if( ratio > 100.0 && ratio < 10000.0 )
+					++millisVotes;
+
+				if( secondsVotes >= kClockVotes || millisVotes >= kClockVotes )
+					clockScale = millisVotes > secondsVotes ? 0.001 : 1.0;
+			}
+		}
+		lastRawTime  = raw;
+		lastWallTime = wallNow;
+
+		if( clockScale != 0.0 )
+		{
+			//The hand-over from the wall's clock to the host's. This frame
+			//steps by the host's own delta, and the host's clock runs from
+			//where the wall's had got to. Returning the host's reading outright
+			//took the step ACROSS the two clocks -- Resolume's hundreds of
+			//thousands of seconds minus the wall's few -- which the frame
+			//clamp cut to a quarter of a second: every filament on the wall
+			//integrated 0.25 s in one frame, five frames after the plugin was
+			//added (a cold wall leapt most of the way to lit), and the organ
+			//re-anchored its audio and lost its ramps. `fitest --handover`.
+			if( voting && lastClock >= 0.0 )
+				clockOffset = lastClock + ( rawBefore >= 0.0 ? ( raw - rawBefore ) * clockScale : 0.0 ) - raw * clockScale;
+			clock = raw * clockScale + clockOffset;
+		}
+	}
+	lastClock = clock;
+	return clock;
 }
 
 //---------------------------------------------------------------------------
@@ -346,25 +385,11 @@ FFResult Filament::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 	const int width  = static_cast< int >( input.Width );
 	const int height = static_cast< int >( input.Height );
 
-	//The host's viewport, read before anything of ours changes it.
-	//ScopedFBOBinding restores the framebuffer binding and only that.
-	GLint hostViewport[ 4 ] = { 0, 0, 0, 0 };
-	glGetIntegerv( GL_VIEWPORT, hostViewport );
-
-	//---------------------------------------------------------------------
-	// The clock. The frame's seconds and the mains phase at its start are
-	// reduced here in double: Resolume's clock is hundreds of millions of
-	// milliseconds, where a float resolves tens of milliseconds, and a
-	// 50 Hz waveform needs a tenth of one.
-	//---------------------------------------------------------------------
-	const double now = nowSeconds();
-	double dt        = model::kNominalFrame;
-	if( lastNow >= 0.0 )
-		dt = std::clamp( now - lastNow, 0.0, model::kMaxFrameDelta );
-	lastNow = now;
-	if( ++clockFrames == 60 )
-		diag::info( "host clock at frame 60: raw=" + std::to_string( hostTime ) + " scale=" + std::to_string( clockScale )
-		            + " seconds=" + std::to_string( now ) );
+	//Everything of the host's that this touches goes back as it was on every
+	//way out, and blend, depth, scissor and cull are off while it draws. The
+	//host's viewport is read before anything of ours changes it.
+	const HostGLState host;
+	const GLint* const hostViewport = host.viewport;
 
 	//---------------------------------------------------------------------
 	// What the controls say.
@@ -392,6 +417,126 @@ FFResult Filament::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 		organ->Deactivate();
 		rampFresh = true;
 	}
+
+	//---------------------------------------------------------------------
+	// 4. The wall, straight to the host, from the light, the temperatures
+	// and the bloom the last frame left. A lambda, because a repeat draws
+	// this and nothing else.
+	//---------------------------------------------------------------------
+	const FFGLTexCoords maxCoords = GetMaxGLTexCoords( input );
+	auto drawWall = [ & ]( double clockNow ) {
+		{
+			glBindFramebuffer( GL_FRAMEBUFFER, pGL->HostFBO );
+			glViewport( hostViewport[ 0 ], hostViewport[ 1 ], hostViewport[ 2 ], hostViewport[ 3 ] );
+
+			ScopedShaderBinding shader( outputShader.GetGLID() );
+			ScopedSamplerActivation sampler0( 0 );
+			Scoped2DTextureBinding lightTexture( light.TextureID() );
+			ScopedSamplerActivation sampler1( 1 );
+			Scoped2DTextureBinding stateTexture( state[ current ].TextureID() );
+			ScopedSamplerActivation sampler2( 2 );
+			Scoped2DTextureBinding bloomTexture( bloomY.TextureID() );
+			ScopedSamplerActivation sampler3( 3 );
+			Scoped2DTextureBinding sourceTexture( input.Handle );
+			ScopedSamplerActivation sampler4( 4 );
+			Scoped2DTextureBinding planckBinding( planckTexture );
+
+			float tint[ 3 ];
+			controls::GlassTint( glass, tint );
+
+			setFilamentUniforms( outputShader, law, ambient );
+			outputShader.Set( "Light", 0 );
+			outputShader.Set( "State", 1 );
+			outputShader.Set( "Bloom", 2 );
+			outputShader.Set( "Source", 3 );
+			outputShader.Set( "Planck", 4 );
+			outputShader.Set( "MaxUV", maxCoords.s, maxCoords.t );
+			outputShader.Set( "Grid", static_cast< float >( columns ), static_cast< float >( rows ) );
+			outputShader.Set( "Size", static_cast< float >( hostViewport[ 2 ] ), static_cast< float >( hostViewport[ 3 ] ) );
+			outputShader.Set( "Gap", gap );
+			outputShader.Set( "PixelMode", pixelMode ? 1 : 0 );
+			//The organ's lamps sit behind a frosted panel, whatever the Glass.
+			outputShader.Set( "Frosted", organOn || controls::GlassFrosted( glass ) ? 1 : 0 );
+			outputShader.Set( "Glass", tint[ 0 ], tint[ 1 ], tint[ 2 ] );
+			outputShader.Set( "Glow", glow );
+			outputShader.Set( "BloomAmount", bloom );
+			outputShader.Set( "ExposureGain", exposure );
+			outputShader.Set( "Wall", model::kWall[ 0 ], model::kWall[ 1 ], model::kWall[ 2 ] );
+			outputShader.Set( "Sheen", model::kGlassSheen );
+			outputShader.Set( "MixAmount", mixAmount );
+			outputShader.Set( "Probe", probe );
+			outputShader.Set( "Gels", gels );
+			quad.Draw();
+		}
+
+		if( organOn && controls::OptionIndex( params[ PT_STATUS_LAMP ], organ::kSwitchCount ) == 1 )
+			drawStatusLamp( hostViewport, clockNow );
+	};
+
+	//---------------------------------------------------------------------
+	// A new instant, or the same one drawn again?
+	//
+	// Resolume draws each instant two or three times -- the preview, the
+	// output, a thumbnail -- with SetTime handing over the same time each
+	// draw. Each of those used to be a frame of no length: no substeps, the
+	// temperatures untouched, but the light pass wrote the filaments'
+	// INSTANT light over the frame's shutter-averaged light. So whichever
+	// view was drawn second showed the mains ripple sampled at the frame
+	// rate (on 50 Hz mains at 60 fps, the 100 Hz ripple aliased to a 20 Hz
+	// shimmer: five times the frame-to-frame swing on a 10 W wall behind
+	// phase-cut dimmers, and the organ's lamps are phase-cut) and each fade
+	// half a frame ahead, while the first view showed what the shutter saw.
+	//
+	// So a draw whose host time has not moved draws the wall again from the
+	// light, the temperatures and the bloom already in hand, whatever the
+	// presentation controls say now, and nothing advances: not the clock,
+	// the filaments, the organ's audio or its ramps. lastHostTime does not
+	// move on a repeat, so a run of tiny steps cannot creep forward into
+	// looking like a frame; more than kMaxRepeats in a row is a clock that
+	// has stopped, and every draw counts again. A grid change or the organ
+	// switched between two draws of one instant is a frame of no length, as
+	// before: the buffers in hand are the old grid's or the other pass's.
+	//
+	// The step is in seconds once the clock unit is known and in raw host
+	// units before. A real frame at 60 fps is 0.0167 s or 16.7 ms and a
+	// repeat is exactly 0 in both, so an undecided unit cannot fool it.
+	// `fitest --repeat N`; verify.sh compares one draw with three.
+	//---------------------------------------------------------------------
+	const PassBuffer& held = state[ current ];
+	const bool holding     = held.IsValid() && static_cast< int >( held.GetWidth() ) == columns && static_cast< int >( held.GetHeight() ) == rows
+	                     && light.IsValid() && bloomY.IsValid() && organOn == lastOrganOn;
+	bool repeated = false;
+	if( holding && hostTimeSeen && hostTime >= 0.0 && lastHostTime >= 0.0 )
+	{
+		const double step = ( hostTime - lastHostTime ) * ( clockScale > 0.0 ? clockScale : 1.0 );
+		if( step >= 0.0 && step < kRepeatSeconds )
+			repeated = ++repeatRun <= kMaxRepeats;
+		else
+			repeatRun = 0;
+	}
+	if( repeated )
+	{
+		drawWall( lastNow );
+		return FF_SUCCESS;
+	}
+	if( hostTimeSeen && hostTime >= 0.0 )
+		lastHostTime = hostTime;
+	lastOrganOn = organOn;
+
+	//---------------------------------------------------------------------
+	// The clock. The frame's seconds and the mains phase at its start are
+	// reduced here in double: Resolume's clock is hundreds of millions of
+	// milliseconds, where a float resolves tens of milliseconds, and a
+	// 50 Hz waveform needs a tenth of one.
+	//---------------------------------------------------------------------
+	const double now = nowSeconds();
+	double dt        = model::kNominalFrame;
+	if( lastNow >= 0.0 )
+		dt = std::clamp( now - lastNow, 0.0, model::kMaxFrameDelta );
+	lastNow = now;
+	if( ++clockFrames == 60 )
+		diag::info( "host clock at frame 60: raw=" + std::to_string( hostTime ) + " scale=" + std::to_string( clockScale )
+		            + " seconds=" + std::to_string( now ) );
 
 	//The lamp, and how finely its ODE has to be stepped: recomputed only when
 	//something it depends on moves (Stiffness scans the whole range).
@@ -533,8 +678,6 @@ FFResult Filament::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 		quad.Draw();
 	}
 
-	const FFGLTexCoords maxCoords = GetMaxGLTexCoords( input );
-
 	//---------------------------------------------------------------------
 	// 1. Drive: each bulb's level.
 	//---------------------------------------------------------------------
@@ -675,7 +818,6 @@ FFResult Filament::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 		glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, 0, 0 );
 	}
 	current = 1 - current;
-	PassBuffer& latest = state[ current ];
 
 	//---------------------------------------------------------------------
 	// 3. Bloom: the light, blurred at the grid's raster, x then y.
@@ -702,55 +844,7 @@ FFResult Filament::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 		}
 	}
 
-	//---------------------------------------------------------------------
-	// 4. The wall, straight to the host.
-	//---------------------------------------------------------------------
-	{
-		glBindFramebuffer( GL_FRAMEBUFFER, pGL->HostFBO );
-		glViewport( hostViewport[ 0 ], hostViewport[ 1 ], hostViewport[ 2 ], hostViewport[ 3 ] );
-
-		ScopedShaderBinding shader( outputShader.GetGLID() );
-		ScopedSamplerActivation sampler0( 0 );
-		Scoped2DTextureBinding lightTexture( light.TextureID() );
-		ScopedSamplerActivation sampler1( 1 );
-		Scoped2DTextureBinding stateTexture( latest.TextureID() );
-		ScopedSamplerActivation sampler2( 2 );
-		Scoped2DTextureBinding bloomTexture( bloomY.TextureID() );
-		ScopedSamplerActivation sampler3( 3 );
-		Scoped2DTextureBinding sourceTexture( input.Handle );
-		ScopedSamplerActivation sampler4( 4 );
-		Scoped2DTextureBinding planckBinding( planckTexture );
-
-		float tint[ 3 ];
-		controls::GlassTint( glass, tint );
-
-		setFilamentUniforms( outputShader, law, ambient );
-		outputShader.Set( "Light", 0 );
-		outputShader.Set( "State", 1 );
-		outputShader.Set( "Bloom", 2 );
-		outputShader.Set( "Source", 3 );
-		outputShader.Set( "Planck", 4 );
-		outputShader.Set( "MaxUV", maxCoords.s, maxCoords.t );
-		outputShader.Set( "Grid", static_cast< float >( columns ), static_cast< float >( rows ) );
-		outputShader.Set( "Size", static_cast< float >( hostViewport[ 2 ] ), static_cast< float >( hostViewport[ 3 ] ) );
-		outputShader.Set( "Gap", gap );
-		outputShader.Set( "PixelMode", pixelMode ? 1 : 0 );
-		//The organ's lamps sit behind a frosted panel, whatever the Glass.
-		outputShader.Set( "Frosted", organOn || controls::GlassFrosted( glass ) ? 1 : 0 );
-		outputShader.Set( "Glass", tint[ 0 ], tint[ 1 ], tint[ 2 ] );
-		outputShader.Set( "Glow", glow );
-		outputShader.Set( "BloomAmount", bloom );
-		outputShader.Set( "ExposureGain", exposure );
-		outputShader.Set( "Wall", model::kWall[ 0 ], model::kWall[ 1 ], model::kWall[ 2 ] );
-		outputShader.Set( "Sheen", model::kGlassSheen );
-		outputShader.Set( "MixAmount", mixAmount );
-		outputShader.Set( "Probe", probe );
-		outputShader.Set( "Gels", gels );
-		quad.Draw();
-	}
-
-	if( organOn && controls::OptionIndex( params[ PT_STATUS_LAMP ], organ::kSwitchCount ) == 1 )
-		drawStatusLamp( hostViewport, now );
+	drawWall( now );
 
 	return FF_SUCCESS;
 }
@@ -849,14 +943,17 @@ void Filament::drawStatusLamp( const GLint viewport[ 4 ], double now )
 	const float cx      = static_cast< float >( viewport[ 0 ] + viewport[ 2 ] ) - 2.2f * radius;
 	const float cy      = static_cast< float >( viewport[ 1 ] + viewport[ 3 ] ) - 2.2f * radius;
 	const GLint reach   = static_cast< GLint >( std::ceil( radius ) ) + 3;
-	const GLboolean scissorWas = glIsEnabled( GL_SCISSOR_TEST );
-	const GLboolean blendWas   = glIsEnabled( GL_BLEND );
-	GLint box[ 4 ] = { 0, 0, 0, 0 };
-	glGetIntegerv( GL_SCISSOR_BOX, box );
+	//ProcessOpenGL's HostGLState puts the host's scissor box, blend function
+	//and switches back; it has both off on the way in.
 	glEnable( GL_SCISSOR_TEST );
 	glScissor( static_cast< GLint >( cx ) - reach, static_cast< GLint >( cy ) - reach, 2 * reach, 2 * reach );
+	//Over, in premultiplied alpha, alpha included. The lamp's alpha was left
+	//as the wall's ( ZERO, ONE ), which is right only where the wall is
+	//opaque: at Mix below 1 over a keyed clip it put colour into transparent
+	//pixels, and Resolume, which reads an effect's output premultiplied,
+	//added it to whatever was underneath. `fitest --alpha`.
 	glEnable( GL_BLEND );
-	glBlendFuncSeparate( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE );
+	glBlendFuncSeparate( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA );
 	{
 		ScopedShaderBinding shader( lampShader.GetGLID() );
 		lampShader.Set( "LampColour", colour[ 0 ], colour[ 1 ], colour[ 2 ] );
@@ -864,12 +961,8 @@ void Filament::drawStatusLamp( const GLint viewport[ 4 ], double now )
 		lampShader.Set( "LampRadius", radius );
 		quad.Draw();
 	}
-	glBlendFunc( GL_ONE, GL_ZERO );
-	if( !blendWas )
-		glDisable( GL_BLEND );
-	glScissor( box[ 0 ], box[ 1 ], box[ 2 ], box[ 3 ] );
-	if( !scissorWas )
-		glDisable( GL_SCISSOR_TEST );
+	glDisable( GL_BLEND );
+	glDisable( GL_SCISSOR_TEST );
 }
 
 //---------------------------------------------------------------------------

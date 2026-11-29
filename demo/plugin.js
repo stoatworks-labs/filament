@@ -90,7 +90,10 @@
  * clamped to [0, 0.25 s], a nominal 1/60 on the first frame. So a paused page,
  * which renders only when a control moves, renders frames of dt = 0: no
  * substeps, and the light of the instant instead of the shutter's average,
- * which is what the plugin does for a host whose clock stops. Restart sends
+ * which is what the plugin does for a host whose clock stops (past eight
+ * draws of one instant; up to eight, a host's repeats -- Resolume's preview,
+ * output and thumbnails -- draw the light already in hand, and the page,
+ * which draws each frame once, has no repeats and no such rule). Restart sends
  * the kit's clock back to 0; the plugin has no special rule for a clock that
  * runs backwards, and its clamp makes that frame worth 0 s, so the wall keeps
  * its temperatures and carries on. That is the plugin's behaviour, not a reset.

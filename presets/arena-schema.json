@@ -1,0 +1,269 @@
+{
+  "SW Filament": {
+    "uid": "FI01",
+    "kind": "effect",
+    "harvested_from": "Arena 7.29.0",
+    "params": [
+      {
+        "name": "Opacity",
+        "type": "kept"
+      },
+      {
+        "name": "Columns",
+        "type": "kept"
+      },
+      {
+        "name": "Rows",
+        "type": "kept"
+      },
+      {
+        "name": "Gap",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.30000001192092896
+      },
+      {
+        "name": "Pixel Mode",
+        "type": "bool",
+        "default": false
+      },
+      {
+        "name": "Glass",
+        "type": "choice",
+        "options": [
+          "Clear",
+          "Frosted",
+          "Amber",
+          "Red",
+          "Green",
+          "Blue"
+        ],
+        "default": "Clear",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Gels",
+        "type": "choice",
+        "options": [
+          "Off",
+          "RGB"
+        ],
+        "default": "Off",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Wattage",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.3010300099849701
+      },
+      {
+        "name": "Dimmer",
+        "type": "choice",
+        "options": [
+          "Linear",
+          "Square Law",
+          "Triac"
+        ],
+        "default": "Square Law",
+        "values": [
+          0.0,
+          1.0,
+          2.0
+        ],
+        "default_value": 1.0
+      },
+      {
+        "name": "Mains",
+        "type": "kept"
+      },
+      {
+        "name": "Ambient Temp",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.125
+      },
+      {
+        "name": "Glow",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Bloom",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.3499999940395355
+      },
+      {
+        "name": "Exposure",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Mix",
+        "type": "kept"
+      },
+      {
+        "name": "Organ",
+        "type": "choice",
+        "options": [
+          "Off",
+          "On"
+        ],
+        "default": "Off",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Crossover Low",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6749529838562012
+      },
+      {
+        "name": "Crossover High",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.45389387011528015
+      },
+      {
+        "name": "Bass Gain",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.8333333134651184
+      },
+      {
+        "name": "Mid Gain",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.875
+      },
+      {
+        "name": "Treble Gain",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.8055555820465088
+      },
+      {
+        "name": "Bass Gel",
+        "type": "choice",
+        "options": [
+          "106 Primary Red",
+          "139 Primary Green",
+          "119 Dark Blue",
+          "132 Medium Blue",
+          "120 Deep Blue",
+          "101 Yellow",
+          "105 Orange",
+          "020 Medium Amber",
+          "Clear"
+        ],
+        "default": "106 Primary Red",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Mid Gel",
+        "type": "choice",
+        "options": [
+          "106 Primary Red",
+          "139 Primary Green",
+          "119 Dark Blue",
+          "132 Medium Blue",
+          "120 Deep Blue",
+          "101 Yellow",
+          "105 Orange",
+          "020 Medium Amber",
+          "Clear"
+        ],
+        "default": "139 Primary Green",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0
+        ],
+        "default_value": 1.0
+      },
+      {
+        "name": "Treble Gel",
+        "type": "choice",
+        "options": [
+          "106 Primary Red",
+          "139 Primary Green",
+          "119 Dark Blue",
+          "132 Medium Blue",
+          "120 Deep Blue",
+          "101 Yellow",
+          "105 Orange",
+          "020 Medium Amber",
+          "Clear"
+        ],
+        "default": "119 Dark Blue",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0
+        ],
+        "default_value": 2.0
+      },
+      {
+        "name": "Audio Input",
+        "type": "kept"
+      },
+      {
+        "name": "Status Lamp",
+        "type": "kept"
+      }
+    ]
+  }
+}

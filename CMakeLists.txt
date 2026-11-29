@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.15)
 
 project(Filament
-    VERSION 0.2.0
+    VERSION 0.2.1
     LANGUAGES CXX
 )
 
@@ -88,16 +88,26 @@ add_library(filament_core OBJECT
     source/Controls.cpp
     source/PassBuffer.h
     source/PassBuffer.cpp
+    source/GLState.h
     source/Shaders.h
     source/Shaders.cpp
     source/Filament.h
     source/Filament.cpp
+    source/ArenaPresets.h
+    source/ArenaPresets.cpp
 )
 
 target_include_directories(filament_core PUBLIC source)
 target_link_libraries(filament_core PUBLIC ffgl::sdk earshot::earshot)
 target_compile_definitions(filament_core PUBLIC FILAMENT_VERSION="${PROJECT_VERSION}")
 set_target_properties(filament_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# Arena-native presets (presets/arena/**.xml, built by arena_presets.py),
+# written into Resolume's preset folder on first load under a ledger keyed by
+# FI01. See source/ArenaPresets.h.
+# Anywhere but Resolume it writes nothing.
+include(cmake/ArenaPresets.cmake)
+arena_presets_embed(filament_core "${CMAKE_CURRENT_SOURCE_DIR}/presets/arena" FI01)
 
 find_package(Threads REQUIRED)
 target_link_libraries(filament_core PUBLIC Threads::Threads)

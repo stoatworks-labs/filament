@@ -50,9 +50,24 @@ public:
 	/// SetTextParameter is a stub that returns exactly that failure.
 	FFResult SetTextParameter( unsigned int index, const char* value ) override;
 
+	/// Closer than this to the last frame's host time is the same instant
+	/// drawn again, not a new frame: Resolume draws one instant for the
+	/// preview, the output and a thumbnail, with SetTime handing over the same
+	/// time each draw. A tenth of a millisecond is 10,000 fps. The fleet's
+	/// guard uses half a millisecond (2000 fps); this one is finer because
+	/// fitest's physics checks run the filament at 2400 fps, whose frames
+	/// are 0.42 ms apart. A repeat from Resolume is exactly 0.
+	static constexpr double kRepeatSeconds = 0.0001;
+	/// More repeats in a row than any host draws one instant for. Past this
+	/// the host's clock has stopped, and every draw counts as a frame again
+	/// (a frame of no length), as it did before repeats were detected.
+	static constexpr int kMaxRepeats = 8;
+
 	/// Clock test hook: the harness DECLARES its unit rather than leaving the
 	/// voting to infer one.
 	void SetClockScaleForTest( double scale );
+	/// The unit the clock settled on: 0 while voting, then 1.0 or 0.001.
+	double ClockScaleForTest() const { return clockScale; }
 
 	/// Negative-control hooks, a bitmask of `lamp::Perturb`. Always 0 in the
 	/// plugin; each bit perturbs the model so a check can be shown to fail.
@@ -185,6 +200,17 @@ private:
 	int millisVotes     = 0;
 	double lastNow      = -1.0;
 	int clockFrames     = 0;
+	/// Host clock seconds minus the host's reading, from the frame the unit
+	/// was settled on: the clock carries on from the wall's, by the host's
+	/// own step, instead of jumping to the host's origin. 0 when the unit
+	/// was known from the first frame.
+	double clockOffset  = 0.0;
+	double lastClock    = -1.0;///< what nowSeconds last returned
+
+	//--- repeats (kRepeatSeconds) --------------------------------------------
+	double lastHostTime = -1.0;///< the raw host time of the last frame drawn as a frame
+	int repeatRun       = 0;
+	bool lastOrganOn    = false;///< what the last frame drawn as a frame ran
 
 	int perturb = 0;
 	int probe   = 0;

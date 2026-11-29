@@ -35,7 +35,8 @@
 namespace filament::diag
 {
 
-/// Open the log file and record the plugin build, once per process.
+/// Ask for the log. Touches nothing on disk: the folder is made, and the
+/// plugin's build recorded, ahead of the first line logged.
 void init();
 
 void info( const std::string& message );

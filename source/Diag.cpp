@@ -7,6 +7,8 @@
 
 #if defined( _WIN32 )
 	#include <windows.h>
+#else
+	#include <sys/stat.h>
 #endif
 
 namespace filament::diag
@@ -17,7 +19,8 @@ constexpr const char* kAppName = "filament";
 
 std::mutex g_mutex;
 std::string g_path;
-bool g_ready = false;
+bool g_ready  = false;///< init() has run: lines are wanted
+bool g_opened = false;///< the folder is made and the path is set
 
 std::string environmentVariable( const char* name )
 {
@@ -67,8 +70,14 @@ void createDirectories( const std::string& path )
 	}
 	CreateDirectoryA( path.c_str(), nullptr );
 #else
-	std::string command = "mkdir -p '" + path + "'";
-	(void)std::system( command.c_str() );
+	//mkdir(2) one component at a time, not `mkdir -p` through std::system:
+	//that forked a shell out of the host's process from the plugin's
+	//constructor (milliseconds, while Arena 7.29 may be deleting the SDK's
+	//prototype on another thread), and a quote in the home folder's name
+	//ended the command early, so the log was never made.
+	for( size_t i = 1; i <= path.size(); ++i )
+		if( i == path.size() || path[ i ] == '/' )
+			(void)::mkdir( path.substr( 0, i ).c_str(), 0755 );
 #endif
 }
 
@@ -86,12 +95,22 @@ std::string timestamp( const char* format )
 	return buffer;
 }
 
-void write( const char* level, const std::string& message )
+/// The folder and the file's name, on the first line logged: never in the
+/// constructor, which must not touch the disk. Called with g_mutex held.
+void openLog()
 {
-	std::lock_guard<std::mutex> lock( g_mutex );
-	if( !g_ready )
-		return;
+	const std::string directory = logDirectory();
+	createDirectories( directory );
+#if defined( _WIN32 )
+	g_path = directory + "\\" + kAppName + "." + timestamp( "%Y-%m-%d" ) + ".log";
+#else
+	g_path = directory + "/" + kAppName + "." + timestamp( "%Y-%m-%d" ) + ".log";
+#endif
+	g_opened = true;
+}
 
+void append( const char* level, const std::string& message )
+{
 	// Opened and closed per line rather than held open. An effect logs a
 	// handful of lines per session, and a plugin holding a file handle open
 	// for the life of the host is a worse trade than the open() cost. It also
@@ -102,26 +121,28 @@ void write( const char* level, const std::string& message )
 	file << timestamp( "%Y-%m-%dT%H:%M:%S" ) << " " << level << " " << kAppName << ": " << message
 		 << std::endl;
 }
+
+void write( const char* level, const std::string& message )
+{
+	std::lock_guard<std::mutex> lock( g_mutex );
+	if( !g_ready )
+		return;
+	if( !g_opened )
+	{
+		openLog();
+		append( "INFO ", std::string( "plugin loaded build=" ) + __DATE__ + " " + __TIME__ );
+	}
+	append( level, message );
+}
 } // namespace
 
 void init()
 {
-	{
-		std::lock_guard<std::mutex> lock( g_mutex );
-		if( g_ready )
-			return;
-
-		const std::string directory = logDirectory();
-		createDirectories( directory );
-#if defined( _WIN32 )
-		g_path = directory + "\\" + kAppName + "." + timestamp( "%Y-%m-%d" ) + ".log";
-#else
-		g_path = directory + "/" + kAppName + "." + timestamp( "%Y-%m-%d" ) + ".log";
-#endif
-		g_ready = true;
-	}
-
-	info( std::string( "plugin loaded build=" ) + __DATE__ + " " + __TIME__ );
+	// Nothing on disk: the constructor calls this, and a constructor must take
+	// microseconds. The folder is made, and "plugin loaded" written, ahead of
+	// the first line anything logs (InitGL's GL strings). `fitest --construct`.
+	std::lock_guard<std::mutex> lock( g_mutex );
+	g_ready = true;
 }
 
 void info( const std::string& message )
@@ -142,7 +163,7 @@ void error( const std::string& message )
 std::string logPath()
 {
 	std::lock_guard<std::mutex> lock( g_mutex );
-	return g_path;
+	return g_opened ? g_path : std::string();
 }
 
 } // namespace filament::diag

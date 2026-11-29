@@ -39,6 +39,7 @@
 */
 
 #include "Controls.h"
+#include "Diag.h"
 #include "Filament.h"
 #include "Lamp.h"
 #include "Model.h"
@@ -53,6 +54,7 @@
 #include <mach-o/dyld.h>
 #include <mach/mach.h>
 #include <pthread.h>
+#include <sys/stat.h>
 #include <zlib.h>
 
 #include <algorithm>
@@ -65,6 +67,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <iterator>
@@ -88,6 +91,10 @@ namespace planck   = filament::planck;
 
 int g_checks   = 0;
 int g_failures = 0;
+/// --repeat N: every draw is made N times at the same host time, as
+/// Resolume draws one instant for the preview, the output and a thumbnail.
+/// The last draw is the one read back.
+int g_repeat = 1;
 
 constexpr double kU = 5.9604644775390625e-8;//2^-24, half a float ulp at 1
 
@@ -520,14 +527,32 @@ struct Session
 	{
 		plugin.SetClockScaleForTest( 1.0 );
 		plugin.SetTime( clockOffset + static_cast< double >( frame ) / fps );
-
-		glBindFramebuffer( GL_FRAMEBUFFER, outputFBO );
-		glViewport( 0, 0, width, height );
-		glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
-		glClear( GL_COLOR_BUFFER_BIT );
-		const bool ok = plugin.ProcessOpenGL( &process ) == FF_SUCCESS;
+		const bool ok = draw();
 		if( !ok )
 			std::fprintf( stderr, "ProcessOpenGL failed on frame %ld\n", frame );
+		return ok;
+	}
+
+	/// The host's own clock, in whatever unit it keeps, NOT declared: the
+	/// plugin votes on it against its steady clock, as it does in Resolume.
+	bool renderHost( double hostTime )
+	{
+		plugin.SetTime( hostTime );
+		return draw();
+	}
+
+	/// The draw a host makes, g_repeat times at the time already set.
+	bool draw()
+	{
+		bool ok = true;
+		for( int r = 0; r < g_repeat && ok; ++r )
+		{
+			glBindFramebuffer( GL_FRAMEBUFFER, outputFBO );
+			glViewport( 0, 0, width, height );
+			glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
+			glClear( GL_COLOR_BUFFER_BIT );
+			ok = plugin.ProcessOpenGL( &process ) == FF_SUCCESS;
+		}
 		return ok;
 	}
 
@@ -1356,6 +1381,7 @@ int runResize( int W, int H, int perturb, bool quiet = false )
 std::vector< unsigned char > buildCard( int width, int height, int64_t frame );
 
 #include "Organ.inc"
+#include "Host.inc"
 
 //---------------------------------------------------------------------------
 // --negative
@@ -1708,8 +1734,17 @@ void usage()
 		"  --organcolour       organ: each filament's light is its gel's at its own T\n"
 		"  --organdevices      organ: the device menu, states and lamp (scripted backend)\n"
 		"  --coreaudio         organ off never reaches earshot or CoreAudio (REAL backend; run alone)\n"
+		"  --handover          the host's clock undeclared (Resolume's milliseconds), paced at real\n"
+		"                      time: the unit voted, and the hand-over frame steps by the host's step\n"
+		"  --glstate           a dirtied host GL state is as it was after every draw, and draws the\n"
+		"                      default state's picture\n"
+		"  --alpha             premultiplied in and out: a keyed clip at Mix 0, 0.5 and 1, the organ's\n"
+		"                      status lamp over transparency\n"
 		"  --negative          every check above can fail\n"
 		"  --perturb BITS      run the checks verbosely against a perturbed model (bits in Lamp.h, Organ.h)\n"
+		"  --repeat N          draw every frame N times at the same host time, as Resolume draws one\n"
+		"                      instant for the preview, the output and a thumbnail (checks, --out, --pipe)\n"
+		"  --construct         alone: the first constructor takes microseconds and touches no disk\n"
 		"\n"
 		"  checks that need no GL:\n"
 		"  --names             nothing the host will silently truncate\n"
@@ -1751,6 +1786,7 @@ int main( int argc, char** argv )
 	int perturb    = 0;
 	double fps     = 60.0;
 	bool wantList  = false;
+	bool wantConstruct = false;
 	bool wantBench = false;
 	bool wantPipe  = false;
 	bool allowNoGL = false;
@@ -1763,7 +1799,7 @@ int main( int argc, char** argv )
 
 	const std::set< std::string > rendered = { "--steady",      "--colour",      "--rise",         "--fall",      "--ripple",       "--resize",
 		                                       "--firing",      "--organstep",   "--organframes",  "--organclock", "--organresize",  "--organcolour", "--organdevices",
-		                                       "--coreaudio",   "--negative" };
+		                                       "--coreaudio",   "--handover",    "--glstate",      "--alpha",     "--negative" };
 	const std::set< std::string > offline  = { "--names", "--crossover", "--detector" };
 
 	//Every earshot Engine the harness's plugins build captures from a
@@ -1813,6 +1849,10 @@ int main( int argc, char** argv )
 			failRender = std::atoi( argv[ ++i ] );//test hook: verify.sh proves --pipe exits 1 on a failed render
 		else if( argument == "--list" )
 			wantList = true;
+		else if( argument == "--repeat" && hasNext )
+			g_repeat = std::max( 1, std::atoi( argv[ ++i ] ) );
+		else if( argument == "--construct" )
+			wantConstruct = true;
 		else if( argument == "--bench" )
 			wantBench = true;
 		else if( argument == "--pipe" )
@@ -1841,6 +1881,15 @@ int main( int argc, char** argv )
 	{
 		std::fprintf( stderr, "width, height, frames and fps must all be positive\n" );
 		return 2;
+	}
+
+	//First, before anything in this process has constructed a Filament: the
+	//first construction is the one being timed.
+	if( wantConstruct )
+	{
+		const int failed = runConstruct();
+		std::printf( "\n%d checks, %d failed\n", g_checks, g_failures );
+		return failed == 0 ? 0 : 1;
 	}
 
 	if( !dumpDir.empty() )
@@ -1940,6 +1989,12 @@ int main( int argc, char** argv )
 						runOrganDevices( width, height, perturb );
 					else if( check == "--coreaudio" )
 						runCoreAudio( width, height, perturb );
+					else if( check == "--handover" )
+						runHandover( width, height, perturb );
+					else if( check == "--glstate" )
+						runGLState( width, height, perturb );
+					else if( check == "--alpha" )
+						runAlpha( width, height, perturb );
 					else if( check == "--negative" )
 						runNegative( width, height );
 					else

@@ -1401,8 +1401,15 @@ int runOrganColour( int W, int H, int perturb, bool quiet = false )
 			++mark;
 			float state[ 4 ], light[ 4 ];
 			s.readPixel( x, y, state );
+			//The same instant again until the plugin counts it: the first
+			//kMaxRepeats draws are repeats, which draw the light already in
+			//hand (the frame's shutter average); past them the clock has
+			//stopped and the draw is a frame of no length, whose light is
+			//bulbLight at each filament's T -- the one function the substeps
+			//call too.
 			s.plugin.SetProbeForTest( model::kProbeShutter );
-			ran = s.renderAt( f );//dt = 0
+			for( int r = 0; r <= Filament::kMaxRepeats && ran; ++r )
+				ran = s.renderAt( f );//dt = 0
 			s.readPixel( x, y, light );
 			s.plugin.SetProbeForTest( model::kProbeState );
 			const double T[ 3 ] = { state[ 0 ], state[ 1 ], state[ 2 ] };

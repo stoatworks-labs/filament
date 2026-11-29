@@ -1,0 +1,129 @@
+{
+  "SW Filament": {
+    "kind": "effect",
+    "uid": "FI01",
+    "keep": [
+      "Columns",
+      "Rows",
+      "Mains",
+      "Audio Input",
+      "Status Lamp",
+      "Mix",
+      "Opacity"
+    ],
+    "presets": [
+      {
+        "name": "Warm Fade 500 W",
+        "params": {
+          "Gap": 0.3,
+          "Pixel Mode": false,
+          "Glass": "Clear",
+          "Gels": "Off",
+          "Wattage": 0.8495,
+          "Dimmer": "Square Law",
+          "Ambient Temp": 0.125,
+          "Glow": 0.6,
+          "Bloom": 0.45,
+          "Exposure": 0.5,
+          "Organ": "Off"
+        }
+      },
+      {
+        "name": "Small Lamps Triac",
+        "params": {
+          "Gap": 0.3,
+          "Pixel Mode": false,
+          "Glass": "Frosted",
+          "Gels": "Off",
+          "Wattage": 0.0,
+          "Dimmer": "Triac",
+          "Ambient Temp": 0.125,
+          "Glow": 0.5,
+          "Bloom": 0.35,
+          "Exposure": 0.5,
+          "Organ": "Off"
+        }
+      },
+      {
+        "name": "Amber Marquee",
+        "params": {
+          "Gap": 0.45,
+          "Pixel Mode": false,
+          "Glass": "Amber",
+          "Gels": "Off",
+          "Wattage": 0.199,
+          "Dimmer": "Linear",
+          "Ambient Temp": 0.125,
+          "Glow": 0.7,
+          "Bloom": 0.5,
+          "Exposure": 0.625,
+          "Organ": "Off"
+        }
+      },
+      {
+        "name": "RGB Bulb Pixels",
+        "params": {
+          "Gap": 0.1,
+          "Pixel Mode": true,
+          "Glass": "Clear",
+          "Gels": "RGB",
+          "Wattage": 0.30103,
+          "Dimmer": "Square Law",
+          "Ambient Temp": 0.125,
+          "Glow": 0.3,
+          "Bloom": 0.25,
+          "Exposure": 0.5625,
+          "Organ": "Off"
+        }
+      },
+      {
+        "name": "Colour Organ",
+        "params": {
+          "Gap": 0.3,
+          "Pixel Mode": false,
+          "Glass": "Clear",
+          "Gels": "Off",
+          "Wattage": 0.30103,
+          "Dimmer": "Square Law",
+          "Ambient Temp": 0.125,
+          "Glow": 0.6,
+          "Bloom": 0.45,
+          "Exposure": 0.5,
+          "Organ": "On",
+          "Crossover Low": 0.675,
+          "Crossover High": 0.4539,
+          "Bass Gain": 0.8333,
+          "Mid Gain": 0.875,
+          "Treble Gain": 0.8056,
+          "Bass Gel": "106 Primary Red",
+          "Mid Gel": "139 Primary Green",
+          "Treble Gel": "119 Dark Blue"
+        }
+      },
+      {
+        "name": "Warm Organ",
+        "params": {
+          "Gap": 0.3,
+          "Pixel Mode": false,
+          "Glass": "Clear",
+          "Gels": "Off",
+          "Wattage": 0.30103,
+          "Dimmer": "Square Law",
+          "Ambient Temp": 0.125,
+          "Glow": 0.6,
+          "Bloom": 0.4,
+          "Exposure": 0.375,
+          "Organ": "On",
+          "Crossover Low": 0.675,
+          "Crossover High": 0.4539,
+          "Bass Gain": 0.75,
+          "Mid Gain": 0.7917,
+          "Treble Gain": 0.7222,
+          "Bass Gel": "106 Primary Red",
+          "Mid Gel": "020 Medium Amber",
+          "Treble Gel": "101 Yellow"
+        }
+      }
+    ]
+  }
+}

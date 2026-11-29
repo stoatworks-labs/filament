@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Preset name="Small Lamps Triac" uniqueId="FI01" className="SW Filament">
+  <versionInfo name="Resolume Arena" majorVersion="7" minorVersion="29" microVersion="0" revision="33052"/>
+  <RenderPass name="SW Filament" type="DryWetEffect" uniqueTypeId="FI01" uniqueId="7607217935946" baseType="DryWetEffect">
+    <Params name="Params">
+    </Params>
+    <RenderPass name="SW Filament" type="FFGLEffect" uniqueTypeId="FI01" uniqueId="7013920652647" baseType="Effect" dwType="Effect">
+      <Params name="Params">
+        <ParamRange name="Gap" T="DOUBLE" default="0.30000001192092896" value="0.3">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <Param name="Pixel Mode" T="BOOL" default="0" value="0"/>
+        <ParamChoice name="Glass" T="FLOAT" default="0" value="1" storeChoices="0"/>
+        <ParamChoice name="Gels" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Wattage" T="DOUBLE" default="0.3010300099849701" value="0">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Dimmer" T="FLOAT" default="1" value="2" storeChoices="0"/>
+        <ParamRange name="Ambient Temp" T="DOUBLE" default="0.125" value="0.125">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Glow" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Bloom" T="DOUBLE" default="0.3499999940395355" value="0.35">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Exposure" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Organ" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Crossover Low" T="DOUBLE" default="0.6749529838562012" value="0.6749529838562012">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Crossover High" T="DOUBLE" default="0.45389387011528015" value="0.45389387011528015">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Bass Gain" T="DOUBLE" default="0.8333333134651184" value="0.8333333134651184">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Mid Gain" T="DOUBLE" default="0.875" value="0.875">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Treble Gain" T="DOUBLE" default="0.8055555820465088" value="0.8055555820465088">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Bass Gel" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamChoice name="Mid Gel" T="FLOAT" default="1" value="1" storeChoices="0"/>
+        <ParamChoice name="Treble Gel" T="FLOAT" default="2" value="2" storeChoices="0"/>
+      </Params>
+      <FFGLPlugin name="FFGLPlugin" uniqueId="FI01"/>
+    </RenderPass>
+  </RenderPass>
+</Preset>
