@@ -320,6 +320,32 @@ int runGLState( int W, int H, int perturb, bool quiet = false )
 		failures += report( most <= 1, quiet, "%s: drawn over the dirtied state, the picture is the default state's to one code value (%zu of %zu bytes differ, by at most %d)", what, off, pictureClean.size(), most );
 	}
 
+	//InitGL and DeInitGL on a host with its own state bound. Compiling the
+	//six shaders and building the quad through ffglex leave the program,
+	//vertex array and array buffer at 0 and the colour table's unit
+	//unbound unless they are guarded too, not only ProcessOpenGL.
+	{
+		Session s;
+		FFGLViewportStruct viewport = {};
+		viewport.width              = static_cast< FFUInt32 >( W );
+		viewport.height             = static_cast< FFUInt32 >( H );
+		dirty( W, H );
+		GLSnapshot before, afterInit, afterDeInit;
+		before.read();
+		const bool ok = s.plugin.InitGL( &viewport ) == FF_SUCCESS;
+		afterInit.read();
+		dirty( W, H );
+		s.plugin.DeInitGL();
+		afterDeInit.read();
+		clean();
+		if( !ok )
+			return 1;
+		const std::string init = afterInit.differences( before );
+		const std::string deinit = afterDeInit.differences( before );
+		failures += report( init.empty(), quiet, "InitGL on a dirtied host leaves its state as it was%s%s", init.empty() ? "" : ": NOT -- ", init.c_str() );
+		failures += report( deinit.empty(), quiet, "DeInitGL on a dirtied host leaves its state as it was%s%s", deinit.empty() ? "" : ": NOT -- ", deinit.c_str() );
+	}
+
 	glDeleteTextures( GLSnapshot::kUnits, hostTextures );
 	glDeleteProgram( hostProgram );
 	glDeleteVertexArrays( 1, &hostVertexArray );

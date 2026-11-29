@@ -67,9 +67,9 @@ the probes.
 - What a host does (v0.2.1, `tools/fitest/Host.inc`, each takes `--size`; verify runs them
   with the rest): `--handover` (9 checks: the host's clock undeclared, in Resolume's ms,
   seconds and ms with the organ on, PACED AT REAL TIME, three draws a frame; the unit voted,
-  the hand-over frame steps by the host's 1/60 s, not the 0.25 s clamp), `--glstate` (4: a
-  dirtied host state is exact after each of 12 draws, organ off and on with its lamp; the
-  picture the clean state's), `--alpha` (9: a premultiplied keyed clip at Mix 0, 0.5, 1 and
+  the hand-over frame steps by the host's 1/60 s, not the 0.25 s clamp), `--glstate` (6: a
+  dirtied host state is exact after each of 12 draws, organ off and on with its lamp, and
+  after InitGL and DeInitGL; the picture the clean state's), `--alpha` (9: a premultiplied keyed clip at Mix 0, 0.5, 1 and
   the organ's lamp over it)
 - **The first constructor is quick and touches no disk**: `./build/fitest --construct` (3
   checks), ALONE: `main()` runs it before anything else constructs a Filament, and verify.sh
@@ -159,7 +159,7 @@ the probes.
   scissor switches, blend function and equation, program, VAO, array and unpack buffers,
   framebuffers, unpack alignment, active unit, units 0-5); blend, depth, scissor and cull off
   and no unpack buffer for the passes. Needed because every `ffglex::Scoped*` resets to 0
-  instead of restoring. `--glstate` dirties ProcessOpenGL's side only.
+  instead of restoring. `--glstate` dirties both sides (12 draws, then InitGL and DeInitGL).
 - **The status lamp blends premultiplied over, alpha included** (`GL_ONE,
   GL_ONE_MINUS_SRC_ALPHA` for alpha): the wall's (ZERO, ONE) put colour into a keyed clip's
   transparent pixels below Mix 1. `--alpha`.

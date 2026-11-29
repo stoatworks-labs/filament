@@ -394,8 +394,10 @@ entry, put back on every return, and blend, depth, scissor and cull off with no 
 bound while the passes draw (a blend left on would add each frame's temperatures onto the
 last). `--glstate` dirties the host's state before each of 12 draws (a grid change at frame 6,
 an allocation frame), organ off and on with its lamp. v0.2.0 failed 4 of 4: the picture
-201,460 of 230,400 bytes off, by up to 255. Only ProcessOpenGL is dirtied there; InitGL's wrap
-is not separately checked.
+201,460 of 230,400 bytes off, by up to 255. It then dirties the host's state around InitGL and
+DeInitGL on a fresh instance and compares: with InitGL's guard removed, InitGL left unit 5's
+texture at 0 (the colour table's upload) and the vertex array and array buffer at 0 (the
+quad), 1 of 6 failed; with it, 6 of 6. DeInitGL binds nothing and passes either way.
 
 #### ☠️ The status lamp's alpha was the wall's
 
@@ -502,7 +504,7 @@ measured on every frame.
 | `--organdevices` | states from earshot, the lamp's colour read at its centre pixel | ±2 code values of the declared colour. The lamp is a disc ≥ 3 px in radius, read at its centre, never at an edge | the one organ check that reads the output raster; passes at both rasters and on software |
 | `--coreaudio` | counters, dyld images and audio threads in a process of its own, on the real backend | **exact zeros**, and a positive control that must add threads | no GL dependence |
 | `--handover` (v0.2.1) | the host's clock undeclared, paced at real time, 20 frames at 60 fps, three draws each: Resolume's ms 100 h in, seconds 5000 s in, ms with the organ on. The unit voted, the hand-over frame's integrated seconds, and every later frame's | the unit **exact** (0.001 or 1). The hand-over frame the host's step, 1/60 s, to **1e-6 s** (v0.2.0: 0.250000 s, the clamp). Every later frame to 1e-6 s | none: reads `LastFrameForTest`. The wall's real-time frames before the hand-over are not held to anything (on software they can reach the clamp) |
-| `--glstate` (v0.2.1) | a host state dirtied before each of 12 draws (8 texture units, the active unit, program, vertex array, array buffer, both framebuffers, viewport, scissor box, blend function, equation and switches, depth test, clear colour, pack and unpack alignment), a grid change at frame 6, organ off and on with its lamp; then the picture against an undirtied run's | state: **exact**, after every draw. Picture: **one code value** (the software renderer is not bit-repeatable; a leftover blend or the half-width scissor moves most of the frame by far more). GPU: 0 bytes | the picture at the raster given; the state is API, not raster |
+| `--glstate` (v0.2.1) | a host state dirtied before each of 12 draws (8 texture units, the active unit, program, vertex array, array buffer, both framebuffers, viewport, scissor box, blend function, equation and switches, depth test, clear colour, pack and unpack alignment), a grid change at frame 6, organ off and on with its lamp; then the picture against an undirtied run's; then InitGL and DeInitGL on a dirtied host | state: **exact**, after every draw. Picture: **one code value** (the software renderer is not bit-repeatable; a leftover blend or the half-width scissor moves most of the frame by far more). GPU: 0 bytes | the picture at the raster given; the state is API, not raster |
 | `--alpha` (v0.2.1) | a premultiplied keyed clip (opaque, half and clear thirds, the lamp's corner clear) on a 16x9 wall, 30 frames, at Mix 0, 0.5 and 1, and with the organ's lamp at Mix 0 and 0.5 | premultiplied: no channel above alpha by more than **1e-6**. Alpha `mix( clip, 1, Mix )` and Mix 0's dry clip to **1e-3**, a quarter of a code value; a wrong alpha is off by a half | GPU: 0. Software: 3.05e-4 at the alpha edge, x = 212 at 320 wide (it samples a hair off texel centres) |
 | `--construct` (v0.2.1) | the process's first constructor and 50 more, timed; the log folder after them; the first line logged, through `FILAMENT_LOG_DIR` with an apostrophe in it | under **1 ms** (a fork and exec is milliseconds; the parameter table is microseconds): 29.8 and 41.2 µs in two runs. No folder after 51 (outside Resolume `installBundled` writes nothing). The first line makes the folder and opens with the build line | no GL; must be the process's first Filament, so it runs alone |
 | repeats (verify.sh, v0.2.1) | `--out`, 40 frames at 320x180, five settings (the defaults; 10 W on a triac; RGB gels, Glow and Bloom 1, Pixel Mode; organ on; organ on, Mix 0.5, 160 x 90); `--pipe`, 30 moving frames at 64x36, organ off and on; each drawn once and with `--repeat 3` | **byte for byte** | the GPU only, at those rasters |
@@ -942,8 +944,9 @@ and the "Arena presets" step included. Before and after are in the code commit's
   red: 2.665 drawn once and 12.978 drawn three times on v0.2.0; the same either way now.
 - **Hand-over.** `--handover` 9 of 9 at both rasters and on software: the unit voted right,
   the hand-over frame 0.016667 s (v0.2.0: 0.250000 s), every later frame to 1e-6 s.
-- **GL state.** `--glstate` 4 of 4: the host's state exact after every draw, organ off and on;
-  the picture 0 bytes off on the GPU (v0.2.0: 201,460 of 230,400 bytes, by up to 255).
+- **GL state.** `--glstate` 6 of 6: the host's state exact after every draw, organ off and on,
+  and after InitGL and DeInitGL; the picture 0 bytes off on the GPU (v0.2.0: 201,460 of 230,400
+  bytes, by up to 255; without InitGL's guard: unit 5, the vertex array and array buffer).
 - **Alpha.** `--alpha` 9 of 9 (v0.2.0 failed 2: the lamp 1.00 and 0.50 above alpha).
 - **Construct.** The first constructor 29.8 and 41.2 µs in two runs (v0.2.0: 4,404 µs); no
   log folder after 51; the first line makes it through a path with an apostrophe (v0.2.0: no
