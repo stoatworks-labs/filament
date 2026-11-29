@@ -12,7 +12,10 @@ The picture on a wall of incandescent bulbs, as an FFGL 2.1 effect (`FI01`, show
 `SW Filament`) for Resolume Arena and Avenue. C++17 + GLSL 4.10, CMake, universal macOS
 `.bundle` and (in CI) a Windows `.dll`. MIT, at
 `github.com/stoatworks-labs/filament`. Released v0.1.0 on 2026-09-25, and v0.2.0, which
-adds the colour organ, on 2026-11-19.
+adds the colour organ, on 2026-11-19. **v0.2.1** (next) adds six Arena-native presets
+("Arena-native presets", below) and the fixes under "Resolume's habits, found for v0.2.1" in
+the traps; at one draw per instant its picture is v0.2.0's bit for bit. On macOS Resolume
+has only driven it through its REST API (the presets); v0.2.1 on Windows: WINDOWS_PENDING.
 
 Built 2026-09-25 in one session (tranche five) from `specs/SPEC-filament.md` and the
 fleet's templates: wetplate for the plugin shape, the harness, the generated table with
@@ -83,8 +86,17 @@ The frame's seconds and the mains phase at its start are reduced in double on th
 `StepCycles` and nothing absolute. The substep count is `ceil( dt / hMax )` with
 `hMax = min( half-cycle / 20, 1.5 / stiffness )`, the stiffness being the largest
 |d(dT/dt)/dT| over every temperature at the peak of the cycle (a cold filament's falling
-resistance is the stiff part). Capped at 4096; dt capped at 0.25 s; a dt of 0 runs no
-substeps and shows the instant's light.
+resistance is the stiff part). Capped at 4096; dt capped at 0.25 s.
+
+**Repeats and dt = 0 (from v0.2.1).** A draw whose host time is within `kRepeatSeconds`
+(1e-4 s) of the last frame's is a **repeat**: it redraws the output pass from the light, the
+temperatures and the bloom in hand and advances nothing, up to `kMaxRepeats` (8) in a row.
+Only past those (a stopped clock) is a draw a frame of dt 0, which runs no substeps and
+shows the instant's light; so is a second draw of one instant after a grid change or the
+organ switched, because the buffers in hand are the old grid's or the other pass's. The clock is the wall's
+steady clock until the unit vote settles, then host time × scale + `clockOffset`, which
+carries the wall's clock on by the host's own step and never jumps to the host's origin
+(see the traps).
 
 **The cost** (`fitest --bench`, the largest grid, 160 x 90 = 14 400 bulbs, best of three
 on a shared M4 Max GPU):
@@ -99,7 +111,8 @@ So the sub-stepping costs about **3.4 us per substep per 14 400 bulbs** (0.24 ns
 bulb-substep: four derivative evaluations and a colour lookup), and it is the stiffness
 rule, not the mains, that sets the count for anything under ~100 W. At the default 48 x 27
 it is 0.25 / 0.26 / 0.39 ms at 720p / 1080p / 4K. State held is the grid's buffers only:
-1.1 MB at 160 x 90, whatever the output raster.
+1.1 MB at 160 x 90, whatever the output raster. A repeat draws only the output pass: three
+draws an instant cost 1.79 ms before v0.2.1 and 0.76 ms after (the code commit's figures).
 
 ---
 
@@ -113,7 +126,11 @@ it is 0.25 / 0.26 / 0.39 ms at 720p / 1080p / 4K. State held is the grid's buffe
 | `source/Controls.{h,cpp}` | What a 0..1 slider means, with inverses; the option lists. |
 | `source/Shaders.{h,cpp}` | `kFilament` (the GLSL library: resistivity, c_p, sinPi, the waveform, the derivative, the colour) and the six pass bodies. |
 | `source/PassBuffer.*` | tinsel's FFGLFBO with the leak fixed, wetplate's Swap. |
-| `source/Filament.{h,cpp}` | The plugin: parameters, the clock, the lamp cache, the buffers, the passes. |
+| `source/Filament.{h,cpp}` | The plugin: parameters, the clock, the lamp cache, the buffers, the passes; from v0.2.1 the repeat guard (`kRepeatSeconds` 1e-4, `kMaxRepeats` 8) and the clock's hand-over offset. |
+| `source/GLState.h` | `HostGLState` (v0.2.1): the host's GL state saved on entry to InitGL and ProcessOpenGL and put back on every return (viewport, scissor box, clear colour, blend, depth, cull and scissor switches, blend function and equation, program, vertex array, array and unpack buffers, both framebuffers, unpack alignment, the active unit and units 0–5); blend, depth, scissor and cull off and no unpack buffer bound while the passes draw. |
+| `source/Diag.{h,cpp}` | The log file. From v0.2.1 `init()` touches no disk: the folder is made (mkdir(2), a component at a time) and the build line written on the first line logged. `FILAMENT_LOG_DIR` overrides the folder. |
+| `source/ArenaPresets.{h,cpp}`, `cmake/ArenaPresets.cmake` | The fleet kit's preset installer and embedder, vendored (v0.2.1): Resolume's preset folder, once per process, only inside Arena or Avenue. |
+| `presets/arena.json`, `presets/arena-schema.json`, `presets/arena/` | The six Arena presets, written by hand; the control list harvested from Arena; the XML the kit builds from them, committed and compiled in (`arena_presets_embed(filament_core … FI01)`). |
 | `tools/planck_table.py` | The CMFs, Planck, the sRGB matrix; writes the table; `--check` for verify. |
 | `tools/data/ciexyz31_1.csv` | CVRL's CIE 1931 2° CMFs at 1 nm, unedited. |
 | `tools/fitest/` | The harness: renders, probes, the double reference, benchmarks, pipes, dumps shaders. |
@@ -122,6 +139,7 @@ it is 0.25 / 0.26 / 0.39 ms at 720p / 1080p / 4K. State held is the grid's buffe
 | `source/GelTable.h` | GENERATED by `tools/gel_table.py`: nine gels on the Planck grid, ( r/Y, g/Y, b/Y, Y_gel/Y ). |
 | `tools/gel_table.py`, `tools/data/lee_gels.csv` | LEE's %T every 5 nm, 400–700 nm, unedited and SHA-256 checked; `--check`, `--print`. |
 | `tools/fitest/Organ.inc` | The organ's checks, the scripted backend, the double reference of the triac and lamp. |
+| `tools/fitest/Host.inc` | What a host does that a synthetic clock doesn't (v0.2.1): `--handover`, `--glstate`, `--alpha`, `--construct`. `main.cpp` adds `--repeat N` (every draw N times at one host time) and `Session::renderHost` (an undeclared host clock). |
 | `tools/mutate.sh` | 20 one-character mutants of the organ, each against the check that must catch it. |
 | `external/earshot/` | earshot 8124191, vendored by `git archive`, unpatched (`SNAPSHOT`). Never edit it. |
 
@@ -187,7 +205,11 @@ which gives Missing and a blinking red lamp, never the default device. Rescan li
 Organ Off closes the device. `FILAMENT_NO_DEVICES=1` never lists and never hands earshot a
 name: earshot's own lookup starts CoreAudio even for a name it then fails to match.
 
-**The status lamp** is a disc in the output's top-right corner, drawn after Mix:
+**The status lamp** is a disc in the output's top-right corner, drawn after Mix. From v0.2.1
+it blends premultiplied "over", alpha included (`GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE,
+GL_ONE_MINUS_SRC_ALPHA`), so below Mix 1 over a keyed clip it puts no colour above a pixel's
+alpha (see the traps). A repeat draws it too, on the clock of the last real frame. Its
+colours:
 
 | Lamp | Meaning |
 | --- | --- |
@@ -217,7 +239,9 @@ only when the plugin is right.
 
 The substep loop and the `Substeps == 0` branch each summed the three gels' light.
 `--organcolour` reads the light through a dt = 0 frame, so only the second was checked.
-Both now call `bulbLight`. Mutant 19 changes the one copy left and is caught.
+Both now call `bulbLight`. Mutant 19 changes the one copy left and is caught. From v0.2.1
+that dt = 0 frame takes `kMaxRepeats` + 1 draws at one instant: the first 8 are repeats,
+which draw the shutter's light already in hand.
 
 #### ☠️ Mutant 15 survived the step check
 
@@ -295,7 +319,8 @@ pass averages the light over the frame's substeps and the picture shows that; th
 show the instant. On a flat grey at the defaults the frame-to-frame variation is ±0.3%
 (1 code value in 8 bits); a 10 W bulb on a triac at 50 Hz keeps a ±1% 20 Hz beat, which is
 what filming a small tungsten lamp at 60 fps looks like. At 60 Hz mains and 60 fps there is
-none.
+none. Until v0.2.1 Resolume's repeat draws showed the instant anyway: see "Resolume's
+habits, found for v0.2.1" below.
 
 ### The spec's "R roughly doubles by 10x from cold"
 
@@ -309,11 +334,109 @@ with rgb 0 there). The wall paints the whole frame, so alpha is `mix( src.a, 1, 
 255 everywhere at Mix 1, the clip's own at Mix 0, measured through `--pipe` on Trinity.
 The drive reads rgb only; transparent pixels are black and their bulbs are off.
 
+### Resolume's habits, found for v0.2.1
+
+Each was a real defect. None of these checks has a `Perturb` bit or is in `--negative`'s
+nineteen: each was proven by failing on v0.2.0's code instead (`--handover` 3 of 9,
+`--glstate` 4 of 4, `--alpha` 2 of 9, `--construct` 3 of 3, verify.sh's repeats step 3 of 3).
+
+#### ☠️ A repeat draw showed the instant, not the shutter
+
+Resolume draws each instant two or three times (preview, output, thumbnails), SetTime
+handing over the same time each draw. Each extra draw was a frame of dt 0: no substeps, the
+temperatures untouched, but the thermal pass wrote the filaments' INSTANT light over the
+frame's shutter average. So whichever view was drawn second showed the 100 Hz ripple sampled
+at 60 fps, a 20 Hz shimmer about five times the frame-to-frame swing it should have (10 W on
+a triac, a flat grey, the sd of each frame's mean red: 2.665 drawn once, 12.978 drawn three
+times), and every fade half a frame ahead. The organ's lamps are phase-cut, so it showed
+there too. **A draw within `kRepeatSeconds` of the last frame's host time redraws the output
+pass from what is in hand (`drawWall`) and advances nothing**: not the clock, the filaments,
+the organ's audio or its ramps. `lastHostTime` does not move on a repeat, so a run of tiny
+steps cannot creep into a frame. Past `kMaxRepeats` (8) in a row the host's clock has
+stopped, and every draw counts again. The step is in seconds once the unit is known and in
+raw host units before; a repeat is exactly 0 in both. verify.sh's repeats step: v0.2.0
+differed in 5 of 5 `--out` settings (up to 42 code values) and both `--pipe` runs.
+
+#### ☠️ `kRepeatSeconds` is 1e-4 here, not the fleet's 5e-4
+
+fitest's physics checks clock the plugin at 2400 fps, 0.42 ms a frame. At the fleet's
+5e-4 every such frame was a repeat, and 13 checks failed. Resolume's repeat is exactly 0, so
+1e-4 (10,000 fps) costs nothing there.
+
+#### ☠️ The hand-over from the wall's clock jumped to the host's origin
+
+Until the unit is voted, the clock is the wall's steady clock from the first frame, right in
+rate and wrong in origin. On the settling frame `nowSeconds` returned the host's reading
+outright: a step across the two clocks (Resolume's hundreds of thousands of seconds minus
+the wall's few), which the 0.25 s clamp cut to a quarter of a second. Five frames after the
+plugin was added every filament integrated 0.25 s in one frame (a cold wall leapt most of
+the way to lit), and the organ re-anchored its audio and lost its ramps. **After the vote
+the clock is host time × scale + `clockOffset`**, the offset set on the settling frame so
+that frame steps by the host's own delta from where the wall's clock had got to. It never
+jumps to the host's origin. `--handover` sends the host's clock undeclared
+(`Session::renderHost`) and **paces it at real time**, because the vote measures the host
+against the steady clock and a harness running flat out hands it a rate no host has: 20
+frames at 60 fps, three draws each, in Resolume's milliseconds 100 h in, seconds 5000 s in,
+and milliseconds with the organ on. Its first version also held every frame to 0.1 s; that
+line is gone, since the wall's real-time frames before the hand-over can reach the clamp by
+themselves on the software renderer.
+
+#### ☠️ ffglex's Scoped helpers reset to 0; they don't restore
+
+Every `ffglex::Scoped*` resets its binding to 0 on exit rather than restoring it, and nested
+scopes only unwind right for two units. The organ's thermal pass binds six units and the
+output pass five, so every frame left the plugin's own textures on units 1–3 (1–4 with the
+organ), the host's texture on unit 0 unbound, unit 0 active, and no program or vertex array;
+`PassBuffer::Clear` set its own clear colour on every allocation frame, and the status lamp
+left the blend function at (ONE, ZERO). The SDK's debug build asserts on the first of those.
+**`HostGLState` (`GLState.h`) covers both entry points, InitGL and ProcessOpenGL**: saved on
+entry, put back on every return, and blend, depth, scissor and cull off with no unpack buffer
+bound while the passes draw (a blend left on would add each frame's temperatures onto the
+last). `--glstate` dirties the host's state before each of 12 draws (a grid change at frame 6,
+an allocation frame), organ off and on with its lamp. v0.2.0 failed 4 of 4: the picture
+201,460 of 230,400 bytes off, by up to 255. Only ProcessOpenGL is dirtied there; InitGL's wrap
+is not separately checked.
+
+#### ☠️ The status lamp's alpha was the wall's
+
+It blended alpha with (ZERO, ONE), which is right only where the wall is opaque. Below Mix 1
+over a keyed clip it put colour into transparent pixels, and Resolume, which reads an
+effect's output premultiplied, adds that to whatever is underneath. Now premultiplied over,
+alpha included. `--alpha` on v0.2.0: the lamp 1.00 above alpha at Mix 0, 0.50 at Mix 0.5.
+
+#### ☠️ The constructor forked a shell
+
+`diag::init`, called from the constructor, ran `std::system( "mkdir -p '…'" )`: 4.4 ms, a
+shell forked out of the host's process, while Arena 7.29 may be deleting the SDK's prototype
+on another thread (a slow constructor is that window: 16 ms crashed Arena on every preset load
+in a sibling). And a quote in the home folder's name ended the command, so no log. **`init()`
+now only marks the log wanted; the folder is made with mkdir(2) and the build line written on
+the first line logged** (InitGL's GL strings). The constructor does touch the disk once
+inside Resolume: `installBundled` writes the presets, only in Arena or Avenue, once per
+process, and its logger `presetLog` calls `diag::init` itself so its line is not lost.
+`--construct` must time the process's first Filament, so `main()` runs it before anything
+else and verify.sh gives it a process of its own: 29.8 and 41.2 µs in two runs, against a
+1 ms limit. The demo's wasm needed a no-op `___syscall_mkdirat` stub for the mkdir(2) (see
+the browser demo).
+
+#### Smaller ones (v0.2.1)
+
+- **Apple's software renderer samples a hair off texel centres.** So `--alpha` allows 1e-3
+  on alpha and the dry clip: 0 on the GPU, 3.05e-4 on software at the clip's alpha edge
+  (x = 212 at 320 wide), its bilinear fetch taking a little of the neighbour. A wrong alpha is
+  off by a half or more. `--glstate`'s picture may differ by one code value there, because
+  that renderer is not bit-repeatable; a state left over moves most of the frame by far more.
+- **Harvest with the keep list in place.** `arena_presets.py harvest` probes every control it
+  is not told to keep. Audio Input's values are device names, so it probes each and refuses
+  "(none)", which Arena reads back as "None". Put the keep list, Audio Input in it, into
+  `presets/arena.json` before the harvest.
+
 ### Inherited from the fleet, and all still true here
 
-`ScopedFBOBinding` does not restore the viewport (the host's is captured first and put back
-before the output pass); every `ffglex::Scoped*` clears to 0 on exit, so every `Ensure()`
-happens before the frame's passes bind anything; `FFGLFBO::Release()` leaks the colour
+`ScopedFBOBinding` does not restore the viewport (`HostGLState` captures the host's first and
+it is put back before the output pass); every `ffglex::Scoped*` clears to 0 on exit, so every
+`Ensure()` happens before the frame's passes bind anything, and `HostGLState` puts the host's
+bindings back afterwards; `FFGLFBO::Release()` leaks the colour
 texture (`PassBuffer::Destroy()` deletes it first); the thermal pass attaches a second
 colour target to the SDK's FBO and puts it back to one target after; `SetParamInfo` clamps
 a STANDARD default into 0..1; the core is an **OBJECT** library; `SetTextParameter` must
@@ -337,6 +460,10 @@ the `State` or `Instant` probe, and the bulbs live at the grid's raster, not the
 nothing here is a coverage or a filtered read. The drive pass reads with `texelFetch`, and
 the harness reads the drive level the plugin actually used back from the probe (a sum of 64
 equal floats need not be exactly 64 of them), so the reference runs on the same level.
+
+The v0.2.1 host checks are the exceptions. `--glstate` and `--alpha` read the output picture
+(their software-renderer allowances are in their rows), `--construct` has no GL and runs once
+in its own process, and the repeats step is verify.sh's, run once on the GPU.
 
 Two float bounds recur. **Per step**: the GPU's RK4 step may differ from the same step in
 double by one ULP of T (the final add, generously) plus `kDerivativeRel` = 1e-5 of the step,
@@ -371,9 +498,14 @@ measured on every frame.
 | `--organframes` | the synthetic track at 30, 60 and 144 fps. 200 half-cycles' rows bit-identical. Each rate's GPU within its float bound of the double scheme (0.0011–0.0017 K). The rates agree to 0.018 K | rows: **exact**. Scheme: the float bound (1.8–1.9 K). Agreement: each pair's disc + float (**3.8 K: weak**, dominated by the float bound) | none |
 | `--organclock` | the music with the clock at 503316.25 s, across the tag's 2^22 wrap, against a run from 0. 151 rows bit-identical, T within 4.9e-4 K | rows: **exact**. T: both runs' float bounds (2.8 K) | none |
 | `--organresize` | all 432 filaments after a resize (1.5× and back), all 936 after a 16x9 → 24x13 regrid mid-music, ramps included: 0 K | one ULP of 3000 K per substep (0.45 K), as `--resize` | none: state at the grid's raster |
-| `--organcolour` | a dt = 0 frame's light through the shutter probe, against the gel table at the probed T, all 9 gels, 3 filaments up to 550 K apart: 4.0e-7 relative | a float bound that counts exp2 at **GLSL 4.10's stated 3 + 2\|x\| ULP** (§4.7.1), the reads and the sum (6.2e-6) | none. Software: 4.5e-7 against 7.0e-6 |
+| `--organcolour` | a dt = 0 frame's light through the shutter probe (from v0.2.1 reached by drawing the instant `kMaxRepeats` + 1 times: the first 8 are repeats), against the gel table at the probed T, all 9 gels, 3 filaments up to 550 K apart: 4.0e-7 relative | a float bound that counts exp2 at **GLSL 4.10's stated 3 + 2\|x\| ULP** (§4.7.1), the reads and the sum (6.2e-6) | none. Software: 4.5e-7 against 7.0e-6 |
 | `--organdevices` | states from earshot, the lamp's colour read at its centre pixel | ±2 code values of the declared colour. The lamp is a disc ≥ 3 px in radius, read at its centre, never at an edge | the one organ check that reads the output raster; passes at both rasters and on software |
 | `--coreaudio` | counters, dyld images and audio threads in a process of its own, on the real backend | **exact zeros**, and a positive control that must add threads | no GL dependence |
+| `--handover` (v0.2.1) | the host's clock undeclared, paced at real time, 20 frames at 60 fps, three draws each: Resolume's ms 100 h in, seconds 5000 s in, ms with the organ on. The unit voted, the hand-over frame's integrated seconds, and every later frame's | the unit **exact** (0.001 or 1). The hand-over frame the host's step, 1/60 s, to **1e-6 s** (v0.2.0: 0.250000 s, the clamp). Every later frame to 1e-6 s | none: reads `LastFrameForTest`. The wall's real-time frames before the hand-over are not held to anything (on software they can reach the clamp) |
+| `--glstate` (v0.2.1) | a host state dirtied before each of 12 draws (8 texture units, the active unit, program, vertex array, array buffer, both framebuffers, viewport, scissor box, blend function, equation and switches, depth test, clear colour, pack and unpack alignment), a grid change at frame 6, organ off and on with its lamp; then the picture against an undirtied run's | state: **exact**, after every draw. Picture: **one code value** (the software renderer is not bit-repeatable; a leftover blend or the half-width scissor moves most of the frame by far more). GPU: 0 bytes | the picture at the raster given; the state is API, not raster |
+| `--alpha` (v0.2.1) | a premultiplied keyed clip (opaque, half and clear thirds, the lamp's corner clear) on a 16x9 wall, 30 frames, at Mix 0, 0.5 and 1, and with the organ's lamp at Mix 0 and 0.5 | premultiplied: no channel above alpha by more than **1e-6**. Alpha `mix( clip, 1, Mix )` and Mix 0's dry clip to **1e-3**, a quarter of a code value; a wrong alpha is off by a half | GPU: 0. Software: 3.05e-4 at the alpha edge, x = 212 at 320 wide (it samples a hair off texel centres) |
+| `--construct` (v0.2.1) | the process's first constructor and 50 more, timed; the log folder after them; the first line logged, through `FILAMENT_LOG_DIR` with an apostrophe in it | under **1 ms** (a fork and exec is milliseconds; the parameter table is microseconds): 29.8 and 41.2 µs in two runs. No folder after 51 (outside Resolume `installBundled` writes nothing). The first line makes the folder and opens with the build line | no GL; must be the process's first Filament, so it runs alone |
+| repeats (verify.sh, v0.2.1) | `--out`, 40 frames at 320x180, five settings (the defaults; 10 W on a triac; RGB gels, Glow and Bloom 1, Pixel Mode; organ on; organ on, Mix 0.5, 160 x 90); `--pipe`, 30 moving frames at 64x36, organ off and on; each drawn once and with `--repeat 3` | **byte for byte** | the GPU only, at those rasters |
 
 Deliberately NOT relied on: GLSL `sin` (the waveform is `sinPi`, a folded Taylor series
 to u^11, error < 6e-8), a hardware-filtered read of any float texture, exact cancellation
@@ -393,8 +525,9 @@ error scales with the piece and not with the half-cycle.
 
 ### The negative controls
 
-`fitest --negative` runs nineteen: six for the wall and thirteen for the organ.
-`--perturb BITS` runs any check verbosely against one. Each perturbs the *plugin's* model —
+`fitest --negative` runs nineteen: six for the wall and thirteen for the organ. The v0.2.1
+host checks are not among them; each was proven against v0.2.0's code instead (see
+"Resolume's habits, found for v0.2.1"). `--perturb BITS` runs any check verbosely against one. Each perturbs the *plugin's* model —
 a `Perturb` bit the shipped plugin carries at zero — never the harness's expectation. The
 two device controls are harness switches on the plugin's own class
 (`Organ::negListAtConstruction`, `negMenuByIndex`).
@@ -503,7 +636,13 @@ half, 15%) are assumptions.
 page renders dt = 0 frames, the instant's light, as for a stopped host clock; Restart is a
 backward clock, which the dt clamp reads as 0 s, so the wall keeps its temperatures);
 Columns and Rows are dropdowns (no integer control in the kit); no About block; `Perturb`
-and `Probe` are 0; the kit caps one frame at 0.1 s.
+and `Probe` are 0; the kit caps one frame at 0.1 s. **v0.2.1's repeat guard and clock
+hand-over are not ported**: the page draws each frame once on the kit's clock, with no unit
+vote, so neither can arise there (`plugin.js`'s clock comment says so). Nor are the Arena
+presets, which are Resolume's menu, not a control. The hand-ported status lamp in `organ.js`'s
+`drawStatusLamp` blends premultiplied "over", alpha included (`gl.ONE, gl.ONE_MINUS_SRC_ALPHA`
+for alpha), as the plugin does from v0.2.1. Nothing checks that port: change it by hand with
+the plugin's.
 
 **Measured once (2026-09-25).** The page driven frame by frame at n / 60 from a fresh
 instance (`window.__filamentDemo.hooks`: `fresh()`, and `afterRender` to read the canvas
@@ -520,8 +659,9 @@ moves the picture (frame 5, 40 W against 1000 W: mean |difference| 41 levels).
 with earshot 8124191 under it, unpatched, compiled by `demo/tools/build-wasm.sh`
 (emscripten 6.0.5, `-O3 -DNDEBUG`, earshot as its CMake builds it with
 `EARSHOT_CAPTURE=OFF`: `NoCapture.cpp`, no miniaudio) to `demo/filament-organ.wasm`
-(222,244 bytes) and `filament-organ.js` (14,800), both committed: the deploy has no build
-step. `demo/wasm/glue.cpp` exposes the calls ProcessOpenGL makes (`Activate`,
+(224,867 bytes) and `filament-organ.js` (14,866), both committed: the deploy has no build
+step. Rebuilt for v0.2.1, because Diag.cpp now calls mkdir(2): the JS carries one no-op
+`___syscall_mkdirat` stub, and `check_shaders.py` passes on the new hashes. `demo/wasm/glue.cpp` exposes the calls ProcessOpenGL makes (`Activate`,
 `Deactivate`, `Advance` with Settings filled by Organ.cpp's own laws) and the harness's
 feeder. `demo/wasm/inputs.sha256` hashes the 33 inputs the compiler's dependency files name, the
 build script and both outputs; `check_shaders.py` fails when any has changed, or an earshot source has
@@ -568,7 +708,12 @@ only; the organ itself is handed the host's floats and applies the compiled laws
   third-of-frame window, 60 fps, 15 s): the page's three organ presets on fitest's test
   track over Beat 001, 003 and 005 at most 2.5 flashes a second; the plugin over
   Resolume's 18 demo loops with their own audio at most 2.5 / 3 at the defaults, 3.5 with
-  every Gain at +60 dB, 4 with 10 W as well (the guide's Photosensitivity table).
+  every Gain at +60 dB, 4 with 10 W as well (the guide's Photosensitivity table). Those were
+  measured through fitest, one draw an instant, which v0.2.1 draws bit for bit as v0.2.0 did,
+  so they stand. In Resolume, v0.2.0's repeat draws showed the instant light (the trap
+  above), so v0.2.0 there could flash harder than these figures; v0.2.1 can only lower that.
+  The two organ presets (v0.2.1) have not been flash-checked: Colour Organ's gains are the
+  defaults (its Glow 0.6 and Bloom 0.45 are a little above), Warm Organ's 6 dB lower.
 - **CSP**: `_headers` adds `'wasm-unsafe-eval'` to `script-src` (production only: a local
   server ignores `_headers`). `.assetsignore` keeps `demo/wasm/` (the glue and manifest)
   off the site; the built `.js` and `.wasm` are served.
@@ -786,6 +931,35 @@ renderer:
     005 and 006 stay dark.
   - The spec has the table.
 
+### Added for v0.2.1 (2026-11-29, same machine)
+
+`tools/verify.sh` ended "all checks passed" against a fresh universal build, the oxbow step
+and the "Arena presets" step included. Before and after are in the code commit's message.
+
+- **Repeats.** `--out` at five settings and `--pipe` over 30 moving frames, organ off and
+  on: three draws an instant render one draw's picture byte for byte (v0.2.0: 5 of 5 settings
+  differed, by up to 42 code values, and both pipes). 10 W on a triac, sd of each frame's mean
+  red: 2.665 drawn once and 12.978 drawn three times on v0.2.0; the same either way now.
+- **Hand-over.** `--handover` 9 of 9 at both rasters and on software: the unit voted right,
+  the hand-over frame 0.016667 s (v0.2.0: 0.250000 s), every later frame to 1e-6 s.
+- **GL state.** `--glstate` 4 of 4: the host's state exact after every draw, organ off and on;
+  the picture 0 bytes off on the GPU (v0.2.0: 201,460 of 230,400 bytes, by up to 255).
+- **Alpha.** `--alpha` 9 of 9 (v0.2.0 failed 2: the lamp 1.00 and 0.50 above alpha).
+- **Construct.** The first constructor 29.8 and 41.2 µs in two runs (v0.2.0: 4,404 µs); no
+  log folder after 51; the first line makes it through a path with an apostrophe (v0.2.0: no
+  log).
+- **Unchanged.** At one draw per instant the picture is v0.2.0's bit for bit; every check
+  above this section, and `--negative`'s nineteen, pass as before.
+- **Arena presets.** verify.sh's "Arena presets" step: the compiled-in XML is what
+  `presets/arena.json` says.
+- **In Arena 7.29.0 on macOS**, through its REST API: the plugin loaded, all six presets are
+  listed and each recalls exactly (`arena_presets.py check`), and each was drawn there as a
+  still on a test picture (`arena_presets.py shots`; the organ two dark, the lamp amber, no
+  input chosen). None was checked moving.
+- **CI does not run any of this.** `ci.yml` runs `--list`, `--names`, the six lamp checks and
+  `--negative` at 320x180, the Planck table's `--check` and the sweep; the organ checks and the
+  v0.2.1 host checks, construct and repeats are `tools/verify.sh` only.
+
 ### Assumed, or not done
 
 - **macOS, in Resolume Arena 7.29.0** (rev 33052, this Mac, 2026-11-19, over REST on a
@@ -799,7 +973,10 @@ renderer:
   timing; offline the two are bit-identical). Bare and Mix 0: 0.000. Everything numeric
   is still measured offline against the real plugin class in a headless CGL context, plus
   an `oxbow` load. The unlicensed Arena's logo overlay comes and goes over the composition
-  snapshot: mask it and take two agreeing snapshots.
+  snapshot: mask it and take two agreeing snapshots. **v0.2.1** (2026-11-29, Arena 7.29.0,
+  REST): loads, all six presets listed and recalled exactly, each drawn as a still; the
+  repeat guard, the hand-over, `HostGLState`, the lamp's blend and the quick constructor are
+  proven by the harness against what Arena does, not watched in Arena.
 - **Windows, in Resolume Arena 7.27.1** (win-lab, Mesa llvmpipe, no GPU, 2026-09-25): the DLL
   release.yml built from this source loads from Extra Effects, registers as `SW Filament` /
   `FI01` / effect, all 20 host controls match the declaration
@@ -808,6 +985,7 @@ renderer:
   (4.99) and Ambient Temp (4.62) read weak against a floor of 1.07 (the rest 10 to 55): on a
   still carrier they act only through the settling and the ripple. Software rendering says
   nothing about a GPU or about speed. MSVC compiled it first time (CI run 36147540787).
+  v0.2.1 on Windows: WINDOWS_PENDING.
 - **The checks verify the stated model, not tungsten.** They show the GPU integrates Lamp.h's
   ODE, with Forsythe and Worthing's R( T ), JANAF's c_p and the CIE observer, to stated
   bounds. Whether the model's three assumed constants give a real 40 W lamp's time
@@ -818,9 +996,13 @@ renderer:
 - **Seen on Resolume's bundled demo clips** (CG loops) through `--pipe`; never on camera
   footage. Thin, dim features vanish: Cyberspace's red lines average to almost nothing over
   a 27-pixel cell, and red has a luma of 0.21.
-- **The clock-unit voting** is readout's, which has met Arena; this plugin has not.
+- **The clock-unit voting** is readout's. From v0.2.1 `--handover` runs it as Resolume sends
+  time (milliseconds, undeclared, paced at real time, three draws a frame) and checks the
+  hand-over; in Arena the plugin has only drawn stills, so its timing over a session is
+  unwatched.
 - **Not verified at 4K**, only benchmarked there.
-- **No OpenFX port, factory presets or seed.** There is a user guide (`docs/USER-GUIDE.md`,
+- **No OpenFX port, Preset control or seed** (the six presets are Arena-only, in Resolume's
+  own menu). There is a user guide (`docs/USER-GUIDE.md`,
   the only copy anyone edits; the PDF and the site page are generated by the website's
   `build_guides.py`).
 - **Filming the release video** (`stoatworks-backend/video/projects/filament/`) found no
@@ -910,6 +1092,63 @@ renderer:
   answer at 40 W. Should the organ default to a bigger lamp?
 - **Dimmer and Gels inert with the organ On.** Grey them out in the guide only, as now, or
   have the organ use Dimmer as a master?
+
+---
+
+## Arena-native presets (v0.2.1)
+
+Six presets in Resolume's own preset menu, written by the fleet kit
+(`~/Projects/infrastructure/stoatworks-backend/resolume-presets/`). Slider values in
+`presets/arena.json` are the 0..1 the host sees (Wattage 0.8495 is 500 W, Gap 0.3 is 0.24 of
+the cell, Exposure 0.625 is +1 stop):
+
+| preset | what it sets |
+| --- | --- |
+| Warm Fade 500 W | 500 W, Square Law, Clear, Glow 0.6, Bloom 0.45, Exposure 0 |
+| Small Lamps Triac | 10 W, Triac, Frosted, the default look otherwise |
+| Amber Marquee | 25 W, Linear, Amber, Gap 0.45 (0.36 of the cell), Glow 0.7, Bloom 0.5, +1 stop |
+| RGB Bulb Pixels | Pixel Mode, RGB gels, 40 W, Square Law, Gap 0.1, Glow 0.3, Bloom 0.25, +0.5 stop |
+| Colour Organ | Organ On at the organ's defaults (220 / 1760 Hz, 48 / 51 / 46 dB, gels 106 / 139 / 119), 40 W, Glow 0.6, Bloom 0.45 |
+| Warm Organ | Organ On, gains 42 / 45 / 40 dB (6 dB down), gels 106 / 020 / 101, 40 W, Glow 0.6, Bloom 0.4, −1 stop |
+
+Every one sets Gap, Pixel Mode, Glass, Gels, Wattage, Dimmer, Ambient Temp (25 C), Glow,
+Bloom, Exposure and Organ; the organ two also set both crossovers, the three gains and the
+three gels. The four wall presets switch the organ Off and leave its controls alone. Ledger
+keyed `FI01`.
+
+- **There is no Preset control, so every preset is Arena-only and `presets/arena.json` is
+  written by hand.** Edit it, then run
+  `python3 ~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build <worktree>`,
+  which writes `presets/arena/**.xml`. `cmake/ArenaPresets.cmake`
+  (`arena_presets_embed(filament_core … FI01)`) compiles that in, so commit both: the build
+  needs nothing but CMake. verify.sh's "Arena presets" step runs the kit's `build . --check`
+  and fails if the XML is stale; it is skipped loudly when the kit is missing
+  (`ARENA_PRESETS_KIT` overrides the path).
+- **Choices are written by option NAME** ("Square Law", "020 Medium Amber"), looked up in
+  `presets/arena-schema.json`'s stored values, never by position.
+- **`keep` (no preset touches them):** Columns and Rows (the wall's size), Mains (the venue's
+  supply: 50 Hz beats at 20 Hz against 60 fps, and it switches 230 V and 120 V lamps), Audio
+  Input (a machine's own device, so never harvested or stored), Status Lamp (it draws into the
+  program output: the operator's call), Mix and Arena's Opacity. Rescan Inputs is an event,
+  which Arena doesn't list; the About block is text and buttons, never carried.
+- **Against a running Arena:** `arena_presets.py harvest <worktree>` re-reads the control
+  list into `presets/arena-schema.json` (26 controls, 7 choices on 2026-11-29); redo it when a
+  control changes, with the keep list already in arena.json (see the trap). `check` and
+  `shots` need Arena restarted on the new build, because it reads the preset folder once, at
+  startup.
+- **The install:** the constructor calls `installBundled( &presetLog )` once per process,
+  only inside Arena or Avenue. It replaces only a preset it wrote and the user hasn't edited,
+  and never deletes one, so a renamed or dropped preset stays on users' disks: keep the names
+  stable. `STOATWORKS_ARENA_PRESETS=off` stops it. `source/ArenaPresets.{h,cpp}` and
+  `cmake/ArenaPresets.cmake` are vendored by the kit's `sync.sh`: fix the master, never here.
+- **The organ presets stay dark until an input is chosen** (Audio Input is kept, so a recall
+  never chooses one): drawn in Arena they were dark with the status lamp amber. With the organ
+  On, Dimmer and Gels are inert and Glass is forced Frosted (its tint kept). Not flash-checked
+  (see the demo's photosensitivity note).
+- Names are file names: Arena drops commas from a listed name, and the kit's `build` refuses
+  one.
+- In Arena 7.29.0 on macOS all six were listed, recalled exactly and drawn as stills, never
+  watched moving.
 
 ---
 

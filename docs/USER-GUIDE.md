@@ -17,8 +17,10 @@ offline harness rather than captured from Resolume: a 48 × 27 wall of clear 40 
 square-law dimmers. The bright tiles are filaments near 2800 K, nearly white; the dim ones are
 cooler and so redder; the unlit bulbs are faint discs of glass.*
 
-> **Before you rely on this:** released at **v0.2.0**, which adds the
-> [colour organ](#the-colour-organ-new-in-v020), and still early days. The filaments are
+> **Before you rely on this:** this is **v0.2.1**, and still early days. v0.2.0 added the
+> [colour organ](#the-colour-organ-new-in-v020); v0.2.1 adds
+> [six presets in Resolume's own menu](#presets-in-resolumes-preset-menu) and fixes how the
+> wall behaves when Resolume draws it. The filaments are
 > measured rather than just asserted, by a harness that drives the plugin class itself and reads each
 > bulb's temperature back through the plugin's own probes, at two rasters and on a software
 > renderer: at a steady voltage a filament settles where power in balances power out (at rated
@@ -35,6 +37,9 @@ cooler and so redder; the unlit bulbs are faint discs of glass.*
 > with the colour organ Off it draws what v0.1.0 draws there (within 0.55 levels of 255, inside
 > v0.1.0's own spread between two snapshots); the organ, On with no input, goes dark with its
 > status lamp amber, as it should. The organ has never listened to a live audio device.
+> v0.2.1 loads there too, driven through Arena's REST API: its six presets are listed, each
+> recalls exactly and each was drawn as a still on a test picture, never watched moving. Its
+> fixes are proven by the harness, not in Resolume.
 > On Windows, v0.1.0 loads, registers and renders in Resolume Arena 7.27.1 on
 > software rendering (win-lab, Mesa llvmpipe, no GPU), with every control matching what the
 > plugin declares and all 14 moving the picture, in the fleet's Arena gate (9 of 9 checks). The
@@ -44,6 +49,7 @@ cooler and so redder; the unlit bulbs are faint discs of glass.*
 > own Windows DLL passes the same gate (9 passed, 2 skipped): every control as declared, the
 > Organ among those that move the picture, and switching it On with no sound device crashed
 > nothing. Its audio controls were skipped there, so the organ has never heard audio on Windows.
+> v0.2.1 on Windows: WINDOWS_PENDING.
 > Try it on a spare layer before you put it in a show.
 >
 > This codebase was created with AI assistance, directed and reviewed by a human author.
@@ -52,7 +58,8 @@ cooler and so redder; the unlit bulbs are faint discs of glass.*
 > organ can flash**: it pumps whole lamps on the kicks and the hi-hats. At its defaults it stayed
 > at or under three flashes a second over the audio of Resolume's 18 demo loops, but with every
 > Gain at its top it crossed the line on one Beat loop, and with a 10 W lamp as well on all six
-> Beat loops over a third of the picture (up to four a second). See [Photosensitivity](#photosensitivity)
+> Beat loops over a third of the picture (up to four a second). The two organ presets in
+> Resolume's menu haven't been flash-checked. See [Photosensitivity](#photosensitivity)
 > for the rates, and check your music and settings before you put this in front of an audience.
 
 ---
@@ -214,6 +221,13 @@ frame, as a camera's shutter would collect it. A 100 Hz ripple averages out over
 about one code value. A 10 W bulb on a triac at 50 Hz keeps a faint ±1% beat at 60 fps, which is
 what filming a small tungsten lamp at 60 fps looks like. At 60 Hz mains and 60 fps there's none.
 
+Inside Resolume that's true from v0.2.1. Resolume draws each frame two or three times, for its
+preview, its output and its thumbnails, at the same moment. Before v0.2.1 the extra draws showed
+the bulbs' light at that instant rather than averaged over the frame, so in whichever view was
+drawn second a 10 W wall on triacs shimmered at 20 Hz about five times harder than it should,
+and every fade ran half a frame ahead. Now the extra draws show the frame's light, and only the
+first draw of a moment moves the filaments on.
+
 ---
 
 ## The Look group
@@ -307,6 +321,10 @@ opened in its place.
 | steady red | the device is open but completely silent |
 | blinking red | the chosen device is missing or refused |
 
+It draws into the output Resolume shows, so turn it Off for the show if you don't want it seen.
+From v0.2.1 it sits correctly over the transparent parts of a keyed clip at Mix below 1; before,
+it added its colour to whatever was underneath.
+
 **What the wall's controls do with the organ on.** Wattage, Mains, Ambient Temp, Columns,
 Rows, Gap, Pixel Mode, Glow, Bloom, Exposure and Mix work as before. Glass's tint still
 applies, but every bulb is drawn frosted. **Dimmer** and the wall's **Gels** do nothing:
@@ -361,6 +379,68 @@ Louder, denser music than Resolume's demo loops can flash faster, and so can mor
 band. **Defaults are left as they are**: if you raise the gains or shrink the lamps, check what
 the wall does with your music before an audience sees it.
 
+The table was measured offline, drawing each frame once. Inside Resolume, before v0.2.1, the
+extra draws Resolume makes of each frame showed the lamps' light at an instant rather than over
+the frame (see [Why you rarely see the ripple](#the-bulb-group)), so v0.2.0 in Resolume could
+flicker harder than the table says. From v0.2.1 those draws show the frame's light, which the
+harness checks; nobody has watched it flash in Resolume. The two organ presets in Resolume's own
+menu (see below) haven't been flash-checked. Colour Organ's gains are the defaults and Warm
+Organ's are 6 dB lower.
+
+---
+
+## Presets in Resolume's preset menu
+
+From v0.2.1, Resolume's own preset menu, the dropdown at the top of the effect's panel, has six
+presets for SW Filament. Filament has no Preset control of its own, so all six are Arena-only.
+Every one sets **Gap**, **Pixel Mode**, **Glass**, **Gels**, **Wattage**, **Dimmer**, **Ambient
+Temp** (25 °C, the default), **Glow**, **Bloom**, **Exposure** and **Organ**:
+
+- **Warm Fade 500 W**: 500 W lamps on Square Law in clear glass, Glow 0.6 and Bloom 0.45 (a
+  little above the defaults), Exposure 0. The heavy wires come up slowly, glow on after a flash
+  and go red as they fade.
+- **Small Lamps Triac**: 10 W lamps on Triac behind Frosted glass, the default look otherwise.
+  The wall follows the clip almost frame for frame, and this is the one where the mains ripple
+  shows (see Mains, below).
+- **Amber Marquee**: 25 W lamps on Linear in Amber glass, a wider Gap (0.36 of the cell, against
+  0.24), Glow 0.7, Bloom 0.5, Exposure +1 stop. A Linear dimmer leaves only the highlights lit;
+  the extra stop brings them up.
+- **RGB Bulb Pixels**: Pixel Mode on, Gels on RGB, 40 W on Square Law, a tight Gap (0.08 of the
+  cell), Glow 0.3, Bloom 0.25, Exposure +0.5 stop. The wall carries the clip's colour, in flat
+  squares.
+- **Colour Organ**: Organ on, at the organ's defaults: Crossover Low 220 Hz, Crossover High
+  1760 Hz, gains 48, 51 and 46 dB, and gels 106 Primary Red, 139 Primary Green and 119 Dark Blue.
+  40 W lamps, Glow 0.6, Bloom 0.45.
+- **Warm Organ**: Organ on, the same crossovers, gains 6 dB lower (42, 45 and 40 dB), and gels
+  106 Primary Red, 020 Medium Amber and 101 Yellow. 40 W lamps, Glow 0.6, Bloom 0.4, Exposure
+  −1 stop.
+
+The four wall presets switch the organ Off and leave the organ's own controls as they were. The
+two organ presets **stay dark until sound reaches the chosen Audio Input**: the status lamp shows
+amber until then (see [The controls](#the-controls)). With the organ on, Dimmer and Gels do
+nothing and every bulb is drawn frosted, Glass's tint kept, so those two presets' Dimmer, Gels and
+Glass settings only matter once you turn the organ Off again.
+
+`presets/arena.json`, in the source, has the exact names and values; the sections above say what
+each control does.
+
+There's nothing to install. The first time Arena or Avenue loads Filament, it writes them into
+`Documents/Resolume Arena/Presets/Video Effects/SW Filament/` (Avenue's own folders in Avenue)
+before Resolume reads that folder, so they're there on the first launch. Loaded anywhere but
+Resolume, it writes nothing. They leave these alone:
+
+- **Columns** and **Rows**: the wall's size is yours.
+- **Mains**: set it for the venue. On 50 Hz a small lamp on a triac beats at 20 Hz against
+  60 fps, and Mains switches between 230 V and 120 V lamps, which changes how fast they move.
+- **Audio Input**: its value is one machine's own device, so it's never stored in a preset.
+- **Status Lamp**: it draws into the program output, so whether it shows is the operator's call.
+- **Mix**, and Arena's own Opacity.
+
+**Rescan Inputs** is a button, which Arena doesn't list in a preset. Filament only replaces a
+preset it wrote and you haven't changed: edit one and yours stays, delete one and it stays gone.
+Delete the whole `SW Filament` folder to get them all back, or set the environment variable
+`STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
+
 ---
 
 ## How it works
@@ -391,6 +471,17 @@ out in double precision on the CPU, because Resolume's clock overflows a float; 
 the frame's step and the phase. A frame longer than a quarter of a second is clamped to a quarter
 of a second; a paused clock runs no substeps and shows the wall as it is.
 
+For the first few frames after it loads, the plugin runs on its own steady clock while it works
+out whether the host counts time in seconds or milliseconds, then it switches to the host's. From
+v0.2.1 that switch moves the wall on by exactly one of the host's frames. Before, the switch was
+taken as one long frame, cut to the quarter-second clamp: the bulbs jumped a quarter of a second
+ahead a moment after the effect started, and the organ restarted its audio.
+
+Resolume draws the same moment more than once, for its preview, its output and its thumbnails.
+From v0.2.1 a draw at the same moment as the last one redraws the wall from the light it already
+has and moves nothing on: not the filaments, not the clock, not the organ's audio. Only after
+eight such draws in a row does the plugin take the host's clock as stopped.
+
 ---
 
 ## Performance
@@ -414,6 +505,9 @@ each frame, a frame takes 0.72 ms at 1280 × 720 and 1920 × 1080 and 0.75 ms at
 That includes the organ's audio processing on the CPU. Only the harness's handing over of the
 track is left out.
 
+From v0.2.1 the second and third draws Resolume makes of each moment redraw only the last pass,
+so they cost a fraction of a frame.
+
 ---
 
 ## If it looks wrong
@@ -435,7 +529,20 @@ blue gel it's dim. Blue glass is dim for the same reason.
 
 **The bulbs flicker faintly.** A small lamp on a triac, at a frame rate that doesn't divide the
 ripple: the light is averaged over each frame, and what's left is a slow beat. Raise Wattage, or
-use Square Law.
+use Square Law. In Resolume before v0.2.1 the beat was about five times stronger in whichever
+view Resolume drew second; if a strong shimmer still shows on v0.2.1, it's a bug worth
+reporting, with the host and version.
+
+**The wall jumps a moment after a clip starts.** From v0.2.1 it shouldn't. Before, when the plugin
+switched onto Resolume's clock, the bulbs jumped a quarter of a second ahead (a cold wall leapt
+most of the way to lit) and the organ restarted its audio.
+
+**Resolume stalls for a moment when you add the effect.** From v0.2.1 it shouldn't: creating the
+effect used to start a shell command, a few milliseconds' work, and now takes microseconds. The
+first time Resolume creates it in a session, it also checks its presets are in place.
+
+**The status lamp brightens the layers under a keyed clip.** Fixed in v0.2.1: at Mix below 1 the
+lamp used to add its colour to the layers underneath, where the clip is transparent.
 
 **The clip's transparency is gone.** The wall is opaque above Mix 0. Lower Mix to see the clip's
 own alpha again.
@@ -453,7 +560,12 @@ Windows  %LOCALAPPDATA%\filament\logs\filament.YYYY-MM-DD.log
 
 It records the GL vendor, renderer and version at load, which pass failed if one did, the host's
 clock and the unit the plugin decided it is in, and on every lamp change the wire the model sized
-(diameter, length, mass) and its stiffness.
+(diameter, length, mass) and its stiffness. From v0.2.1 the folder and the file are made with the
+first line logged, not when Resolume creates the effect, and on macOS an apostrophe in your home
+folder's name no longer stops the log being written.
+
+From v0.2.1 the plugin also gives Resolume's drawing state back exactly as it found it after every
+frame, and sets its own for its passes.
 
 ---
 
@@ -481,14 +593,17 @@ clock and the unit the plugin decided it is in, and on every lamp change the wir
   control moves the picture; nothing measures how it looks.
 - **The fader is the code value**, not linear light, averaged over the cell.
 - **In Resolume on macOS, only registered and looked at.** In Arena 7.29.0 every control
-  registers and the wall draws as v0.1.0's does; everything numeric was compiled, rendered and
-  measured offline against the plugin class itself in a headless CGL context, plus an `oxbow`
-  load.
+  registers and the wall draws as v0.1.0's does, and v0.2.1's six presets are listed, recalled
+  exactly and drawn as stills through Arena's REST API; nobody has watched it moving in Arena's
+  window. Everything numeric was compiled, rendered and measured offline against the plugin class
+  itself in a headless CGL context, plus an `oxbow` load. The v0.2.1 fixes are proven by the
+  harness, not in Resolume. v0.2.1 on Windows: WINDOWS_PENDING.
 - **Never seen on camera footage**, only on Resolume's bundled CG loops.
 - **Checked at 320 × 180 and 1280 × 720** in the harness, and only timed at 4K.
 - **On a Mac I've only run it on Apple silicon** (an M4 Max, and CI's macOS runner), although
   the macOS build contains an Intel slice. On Windows, see the note at the top of this guide.
-- **No presets**, no preheat, no lamp-to-lamp variation, and no OpenFX version.
+- **No Preset control**: the six presets are only in Resolume's own menu. No preheat, no
+  lamp-to-lamp variation, and no OpenFX version.
 - **The colour organ** models a 1974 circuit's printed part values, not a measured light
   box. Its input filter, ideal diode and trigger are simplifications, which the spec lists.
   It has never heard a live device, in Resolume or anywhere, and on Windows it has only been
