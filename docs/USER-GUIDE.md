@@ -49,7 +49,7 @@ cooler and so redder; the unlit bulbs are faint discs of glass.*
 > own Windows DLL passes the same gate (9 passed, 2 skipped): every control as declared, the
 > Organ among those that move the picture, and switching it On with no sound device crashed
 > nothing. Its audio controls were skipped there, so the organ has never heard audio on Windows.
-> v0.2.1 on Windows: WINDOWS_PENDING.
+> v0.2.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks, and its one failure was controls that can't act on its single still picture (2 skipped).
 > Try it on a spare layer before you put it in a show.
 >
 > This codebase was created with AI assistance, directed and reviewed by a human author.
@@ -597,7 +597,7 @@ frame, and sets its own for its passes.
   exactly and drawn as stills through Arena's REST API; nobody has watched it moving in Arena's
   window. Everything numeric was compiled, rendered and measured offline against the plugin class
   itself in a headless CGL context, plus an `oxbow` load. The v0.2.1 fixes are proven by the
-  harness, not in Resolume. v0.2.1 on Windows: WINDOWS_PENDING.
+  harness, not in Resolume. v0.2.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks, and its one failure was controls that can't act on its single still picture (2 skipped).
 - **Never seen on camera footage**, only on Resolume's bundled CG loops.
 - **Checked at 320 × 180 and 1280 × 720** in the harness, and only timed at 4K.
 - **On a Mac I've only run it on Apple silicon** (an M4 Max, and CI's macOS runner), although

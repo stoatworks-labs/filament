@@ -15,7 +15,7 @@ The picture on a wall of incandescent bulbs, as an FFGL 2.1 effect (`FI01`, show
 adds the colour organ, on 2026-11-19. **v0.2.1** (next) adds six Arena-native presets
 ("Arena-native presets", below) and the fixes under "Resolume's habits, found for v0.2.1" in
 the traps; at one draw per instant its picture is v0.2.0's bit for bit. On macOS Resolume
-has only driven it through its REST API (the presets); v0.2.1 on Windows: WINDOWS_PENDING.
+has only driven it through its REST API (the presets); v0.2.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks, and its one failure was controls that can't act on its single still picture (2 skipped).
 
 Built 2026-09-25 in one session (tranche five) from `specs/SPEC-filament.md` and the
 fleet's templates: wetplate for the plugin shape, the harness, the generated table with
@@ -988,7 +988,7 @@ and the "Arena presets" step included. Before and after are in the code commit's
   (4.99) and Ambient Temp (4.62) read weak against a floor of 1.07 (the rest 10 to 55): on a
   still carrier they act only through the settling and the ripple. Software rendering says
   nothing about a GPU or about speed. MSVC compiled it first time (CI run 36147540787).
-  v0.2.1 on Windows: WINDOWS_PENDING.
+  v0.2.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks, and its one failure was controls that can't act on its single still picture (2 skipped).
 - **The checks verify the stated model, not tungsten.** They show the GPU integrates Lamp.h's
   ODE, with Forsythe and Worthing's R( T ), JANAF's c_p and the CIE observer, to stated
   bounds. Whether the model's three assumed constants give a real 40 W lamp's time

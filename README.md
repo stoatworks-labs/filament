@@ -7,7 +7,7 @@
 > Resolume's own menu were listed, recalled exactly and drawn there as stills through Arena's
 > REST API, never watched moving. On Windows v0.1.0 and the v0.2.0 release DLL pass the fleet's
 > Arena gate in Resolume Arena 7.27.1 on software rendering, with no sound device.
-> v0.2.1 on Windows: WINDOWS_PENDING. Everything else is measured by an offline harness that
+> v0.2.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks, and its one failure was controls that can't act on its single still picture (2 skipped). Everything else is measured by an offline harness that
 > drives the plugin class itself, reads each bulb's temperature back through the plugin's own
 > probes, and sets it against the heat-balance equation solved independently in
 > double: a filament at rated voltage settles at 2800 K to within 0.06 K, its light sits on the
@@ -366,7 +366,7 @@ and the Status Lamp. Switching the organ On on a machine with no sound device di
 Arena or put an error in its log. The colour organ is compiled into the DLL (CI's MSVC
 build compiles earshot, miniaudio and the organ), but it has never heard audio on Windows.
 
-v0.2.1 on Windows: WINDOWS_PENDING.
+v0.2.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks, and its one failure was controls that can't act on its single still picture (2 skipped).
 
 ### What filming the release video found
 

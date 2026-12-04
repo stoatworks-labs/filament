@@ -215,7 +215,7 @@ the probes.
   drawn as stills (`shots`), never checked moving; its fixes are proven by the harness, not
   in Arena. Everything numeric is measured offline against the real plugin class in a
   headless CGL context, plus an `oxbow` load. On Windows v0.1.0 passed the fleet's Arena
-  gate (Arena 7.27.1, llvmpipe), 9/9 (see AGENTS.md). v0.2.1 on Windows: WINDOWS_PENDING.
+  gate (Arena 7.27.1, llvmpipe), 9/9 (see AGENTS.md). v0.2.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks, and its one failure was controls that can't act on its single still picture (2 skipped).
 - No OpenFX port, no Preset control (the six presets are Arena-only).
 - **The colour organ (v0.2.0)** has never heard a live audio device (every check feeds
   earshot through `feed()` or a scripted backend). It is compiled into the Windows DLL; the
