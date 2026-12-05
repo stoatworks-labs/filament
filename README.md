@@ -46,15 +46,15 @@ Resolume. Resolume's bundled demo clip Metalive 01 at the defaults.</sub>
 
 ## Download
 
-**[v0.2.0](https://github.com/stoatworks-labs/filament/releases/tag/v0.2.0)** — prebuilt for macOS and Windows. Pick your platform:
+**[v0.2.1](https://github.com/stoatworks-labs/filament/releases/tag/v0.2.1)** — prebuilt for macOS and Windows. Pick your platform:
 
 <details>
 <summary><b>macOS</b> — Universal (Apple Silicon + Intel)</summary>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| Universal (Apple Silicon + Intel) · .dmg disk image | [`filament-0.2.0-macos-universal.dmg`](https://github.com/stoatworks-labs/filament/releases/download/v0.2.0/filament-0.2.0-macos-universal.dmg) | 705 KB |
-| Universal (Apple Silicon + Intel) · .zip archive | [`filament-macos-universal.zip`](https://github.com/stoatworks-labs/filament/releases/latest/download/filament-macos-universal.zip) | 637 KB |
+| Universal (Apple Silicon + Intel) · .dmg disk image | [`filament-0.2.1-macos-universal.dmg`](https://github.com/stoatworks-labs/filament/releases/download/v0.2.1/filament-0.2.1-macos-universal.dmg) | 751 KB |
+| Universal (Apple Silicon + Intel) · .zip archive | [`filament-macos-universal.zip`](https://github.com/stoatworks-labs/filament/releases/latest/download/filament-macos-universal.zip) | 678 KB |
 
 </details>
 
@@ -63,8 +63,8 @@ Resolume. Resolume's bundled demo clip Metalive 01 at the defaults.</sub>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| x64 · .exe installer | [`filament-0.2.0-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/filament/releases/download/v0.2.0/filament-0.2.0-windows-x86_64-setup.exe) | 396 KB |
-| x64 · .zip archive | [`filament-windows-x86_64.zip`](https://github.com/stoatworks-labs/filament/releases/latest/download/filament-windows-x86_64.zip) | 295 KB |
+| x64 · .exe installer | [`filament-0.2.1-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/filament/releases/download/v0.2.1/filament-0.2.1-windows-x86_64-setup.exe) | 419 KB |
+| x64 · .zip archive | [`filament-windows-x86_64.zip`](https://github.com/stoatworks-labs/filament/releases/latest/download/filament-windows-x86_64.zip) | 320 KB |
 
 </details>
 
